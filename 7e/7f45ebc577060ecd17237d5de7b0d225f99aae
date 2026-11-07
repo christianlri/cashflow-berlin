@@ -1,0 +1,29 @@
+pl.html
+  s_20aa2d23de2f5d::t_cc64f918217579 294-303
+  s_20aa2d23de2f5d::t_5515e8c77e1354 107-116
+  s_20aa2d23de2f5d::t_59fd2da5a8eb97 597
+  s_20aa2d23de2f5d::t_d8f06e69ebcb3d 554
+  s_20aa2d23de2f5d::t_6cba7ddb231024 468
+  s_20aa2d23de2f5d::t_91b15b27d76fac 398-401
+  s_20aa2d23de2f5d::t_3aa7ed2f4d0a92 581
+  s_20aa2d23de2f5d::t_5e667e8716bcbd 411
+  s_20aa2d23de2f5d::t_5c5cdefd30e8ac 694-695
+  s_20aa2d23de2f5d::t_d20db2621729ad 727-728
+  s_20aa2d23de2f5d::t_d82f84ce7fb570 386-397,402-410,412-416,418
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7e7f45ebc577060ecd17237d5de7b0d225f99aae",
+  "prompts": {},
+  "sessions": {
+    "s_20aa2d23de2f5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0bce2c26-0137-4f4b-92ff-b9e00a81568c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
