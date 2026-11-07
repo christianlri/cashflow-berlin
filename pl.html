@@ -104,6 +104,16 @@
 
     .tabs-hint { font-size: 10px; color: var(--ink-muted); font-weight: 400; margin: -6px 0 4px; }
 
+    /* ── FILTRO MTD ── */
+    .mtd-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; }
+    .mtd-day {
+      font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 600; color: var(--ink);
+      background: var(--white); border: 1.5px solid var(--border); border-radius: 20px;
+      padding: 4px 10px; cursor: pointer;
+    }
+    .mtd-day:disabled { opacity: 0.4; cursor: default; }
+    .mtd-hint { font-size: 10px; color: var(--ink-muted); }
+
     /* ── SECTION LABEL ── */
     .section-label {
       font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
@@ -281,6 +291,16 @@
   <div class="month-tabs" id="monthTabs"></div>
   <div class="tabs-hint">El mes elegido se resalta en la tabla y alimenta las columnas de análisis.</div>
 
+  <div class="mtd-row">
+    <div class="var-toggle" id="mtdToggle">
+      <button class="active" onclick="setMtd(false)">Mes completo</button>
+      <button onclick="setMtd(true)">MTD</button>
+    </div>
+    <select class="mtd-day" id="mtdDay" onchange="setMtdDay(this.value)" disabled
+            aria-label="Día de corte del mes"></select>
+    <span class="mtd-hint" id="mtdHint"></span>
+  </div>
+
   <div class="section-label">Ahorro del mes</div>
   <div class="kpi-row fade-in" id="kpiRow"></div>
 
@@ -363,7 +383,39 @@ function selectMonth(m) {
   renderAll();
 }
 
+// ── FILTRO MTD ───────────────────────────────────────────────────────────────
+// Corta el gasto de TODOS los meses al mismo día (1..mtdDay) para comparar el
+// mes en curso contra cómo iban los otros a esta altura. Los targets se
+// prorratean por días. El ingreso no se corta: el sueldo cae a fin de mes y un
+// ingreso MTD casi siempre sería 0, lo que haría el ahorro ilegible.
+let mtdOn  = false;
+let mtdDay = new Date().getDate();
+
+function daysIn(ym) { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); }
+function rowDay(r)  { const d = r.date?.value || r.date || ''; return parseInt(d.slice(8, 10)) || null; }
+// Factor de prorrateo del target: días cubiertos sobre los días del mes elegido.
+function tgtFactor() { return mtdOn ? Math.min(1, mtdDay / daysIn(selectedMonth)) : 1; }
+// Los fijos se cobran completos a principio de mes: prorratearlos haría que
+// cualquier mes salga "sobre target" en los primeros días. Misma lista que /palette.
+const FIXED_CATS = new Set(['Rent', 'Network', 'Transport']);
+function catTarget(c) { return Math.abs(CATEGORY_TARGETS[c] || 0) * (FIXED_CATS.has(c) ? 1 : tgtFactor()); }
+
+function renderMtdControls() {
+  document.querySelectorAll('#mtdToggle button').forEach((b, i) =>
+    b.classList.toggle('active', (i === 1) === mtdOn));
+  const sel = document.getElementById('mtdDay');
+  sel.innerHTML = Array.from({ length: 31 }, (_, i) => i + 1)
+    .map(d => `<option value="${d}" ${d === mtdDay ? 'selected' : ''}>Día 1–${d}</option>`).join('');
+  sel.disabled = !mtdOn;
+  document.getElementById('mtdHint').textContent = mtdOn
+    ? `Gasto de cada mes hasta el día ${mtdDay} · targets variables al ${Math.round(tgtFactor() * 100)}%, fijos (Rent, Network, Transport) completos · ingreso del mes completo`
+    : '';
+}
+function setMtd(on)     { mtdOn = on; renderMtdControls(); renderAll(); }
+function setMtdDay(d)   { mtdDay = parseInt(d); renderMtdControls(); renderAll(); }
+
 function renderAll() {
+  renderMtdControls();
   renderKPI();
   renderChart();
   renderPLMatrix();
@@ -413,6 +465,7 @@ function aggregate(keyFn, { income = false } = {}) {
     if (income !== isIncome) return;
     if (!income && r.finance_category === 'Not Considered') return;
     if (!income && !r.category) return;
+    if (!income && mtdOn) { const d = rowDay(r); if (d && d > mtdDay) return; }
     const key = keyFn(r);
     if (!key) return;
     const eur = parseFloat(r.eur_amount) || 0;
@@ -498,7 +551,7 @@ function plSeries() {
   const ms          = matrixMonths();
   const byCat       = aggregate(r => r.category);
   const catKeys     = Array.from(new Set([...Object.keys(byCat), ...Object.keys(CATEGORY_TARGETS)]));
-  const totalTarget = Object.values(CATEGORY_TARGETS).reduce((a, b) => a + Math.abs(b), 0);
+  const totalTarget = Object.keys(CATEGORY_TARGETS).reduce((a, c) => a + catTarget(c), 0);
   const cur         = currentYM();
 
   const gasto = {};
@@ -525,7 +578,7 @@ function renderPLMatrix() {
     .map(c => ({
       label:  c,
       values: s.byCat[c] || {},
-      target: Math.abs(CATEGORY_TARGETS[c] || 0) || null,
+      target: catTarget(c) || null,
     }))
     .filter(l => l.target || s.ms.some(m => Math.round(l.values[m] || 0) !== 0))
     .sort((a, b) => {
@@ -541,7 +594,7 @@ function renderPLMatrix() {
   ];
 
   const avgM = avgMonths();
-  const note = `Gasto neto de reembolsos, sin <em>Not Considered</em>. Verde = favorable.
+  const note = `${mtdOn ? `<strong>MTD:</strong> gasto de cada mes del día 1 al ${mtdDay}; targets variables prorrateados, fijos completos; ingreso del mes completo. ` : ''}Gasto neto de reembolsos, sin <em>Not Considered</em>. Verde = favorable.
     <strong>vs Prom</strong> compara ${formatMonth(selectedMonth)} contra los ${avgM.length}
     meses cerrados hasta ${formatMonth(avgM[avgM.length - 1])}.
     ${s.assumed.length
@@ -638,7 +691,8 @@ function renderChart() {
     const sel  = m === selectedMonth;
     // El mes en curso lleva trama: su barra es baja porque faltan días, no
     // porque se esté gastando menos. Sin esto se lee como un mes bueno.
-    const partial = m === cur;
+    // En MTD con corte hasta hoy, el mes en curso ya es comparable: sin trama.
+    const partial = m === cur && !(mtdOn && mtdDay <= new Date().getDate());
     return `
       <path d="${barPath(x, y(v), bw, bh, CHART.r)}" fill="${over ? BAR_OVER : BAR_OK}"
             opacity="${sel ? 1 : 0.72}" />
@@ -670,8 +724,8 @@ function renderChart() {
   document.getElementById('chartLegend').innerHTML = `
     <div class="lg-item"><span class="lg-swatch" style="background:${BAR_OK}"></span> Dentro del target</div>
     <div class="lg-item"><span class="lg-swatch" style="background:${BAR_OVER}"></span> Sobre el target</div>
-    <div class="lg-item"><span class="lg-line"></span> Target ${fmtEur(tgt)} €/mes</div>
-    ${ms.includes(currentYM())
+    <div class="lg-item"><span class="lg-line"></span> Target ${fmtEur(tgt)} €${mtdOn ? ` al día ${mtdDay}` : '/mes'}</div>
+    ${ms.includes(currentYM()) && !(mtdOn && mtdDay <= new Date().getDate())
       ? `<div class="lg-item"><span class="lg-swatch" style="background:repeating-linear-gradient(45deg,${BAR_OK},${BAR_OK} 2px,#fff 2px,#fff 4px)"></span> ${formatMonth(currentYM())} va incompleto</div>`
       : ''}`;
 
