@@ -1,0 +1,18 @@
+amex.html
+  h_b75b819e3375c7 46-47,53,205,218,338-339,384-398,401-402,405-406,654
+api/classify.js
+  h_b75b819e3375c7 62
+clasificar.html
+  h_b75b819e3375c7 314
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "38dda93ef90adb6e8297d061f7b178817b116f67",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
