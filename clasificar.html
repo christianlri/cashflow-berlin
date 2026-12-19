@@ -311,7 +311,7 @@ async function loadVendorMap() {
     const banner    = document.getElementById('datesBanner');
     const lastDates = data.lastDates || {};
 
-    if (Object.keys(lastDates).length === 0) {
+    if (!lastDates.N26 && !lastDates['N26 Family']) {
       banner.innerHTML = `<div class="dates-item"><div class="dates-label">Sin registros aún</div></div>`;
       return;
     }

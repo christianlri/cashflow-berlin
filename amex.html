@@ -43,13 +43,14 @@
     /* ── CARD BANNER ── */
     .card-picker { display: flex; gap: 8px; flex-wrap: wrap; }
     .card-banner { background: var(--ink); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 4px; display: flex; align-items: center; gap: 16px; }
-    .card-banner.selectable { flex: 1 1 220px; cursor: pointer; border: 2px solid transparent; opacity: 0.4; transition: opacity 0.15s, border-color 0.15s; }
-    .card-banner.selectable:hover { opacity: 0.7; }
+    .card-banner.selectable { flex: 1 1 220px; cursor: pointer; border: 2px solid transparent; opacity: 0.8; transition: opacity 0.15s, border-color 0.15s; }
+    .card-banner.selectable:hover { opacity: 0.9; }
     .card-banner.selectable.active { opacity: 1; border-color: var(--violet); }
     .card-logo { width: 40px; height: 26px; background: #007bc1; border-radius: 4px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .card-logo.premia { background: #00953B; }
     .card-logo svg { width: 32px; }
     .card-info-label { font-size: 10px; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+    .card-date { color: #baf5dc; font-size: 13px; margin-top: 8px; line-height: 1.4; }
     .card-info-value { font-size: 14px; color: white; font-weight: 600; margin-top: 2px; }
 
     /* ── SECTION LABEL ── */
@@ -201,6 +202,7 @@
         <div>
           <div class="card-info-label">Interbank Peru</div>
           <div class="card-info-value">American Express · 6765</div>
+          <div class="card-date" id="date-amex" role="status">Consultando fecha…</div>
         </div>
       </div>
 
@@ -213,6 +215,7 @@
         <div>
           <div class="card-info-label">Interbank Peru</div>
           <div class="card-info-value">Premia</div>
+          <div class="card-date" id="date-premia" role="status">Consultando fecha…</div>
         </div>
       </div>
     </div>
@@ -332,8 +335,8 @@ function formatCurrency(amount, currency) {
 
 // ── Cards (keys must match CARDS in api/amex.js) ─────────────────────────────
 const CARDS = {
-  amex:   { short: 'AMEX 6765', hint: 'Interbank app → American Express → Movimientos' },
-  premia: { short: 'Premia',    hint: 'Interbank app → Premia → Movimientos' },
+  amex:   { bankName: 'Interbank AMEX 6765', short: 'AMEX 6765', hint: 'Interbank app → American Express → Movimientos' },
+  premia: { bankName: 'Interbank Premia', short: 'Premia',    hint: 'Interbank app → Premia → Movimientos' },
 };
 
 // ── State ────────────────────────────────────────────────────────────────────
@@ -378,12 +381,29 @@ function resetAll() {
 }
 
 // ── Load vendor map from BigQuery on page load ────────────────────────────────
+function showCardDates(dates) {
+  for (const [key, card] of Object.entries(CARDS)) {
+    const field = document.getElementById('date-' + key);
+    const date = dates?.[card.bankName];
+    if (!date) {
+      field.textContent = dates ? 'Sin movimientos registrados' : 'Fecha no disponible';
+      continue;
+    }
+    const formatted = new Date(date).toLocaleDateString('es-ES', {
+      day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+    });
+    field.textContent = 'Carga desde el ' + formatted + ' (inclusive)';
+  }
+}
+
 async function loadVendorMap() {
   try {
-    const res  = await fetch(CLASSIFY_API);
+    const res  = await fetch(CLASSIFY_API, { cache: 'no-store' });
+    if (!res.ok) throw new Error('Consulta fallida');
     const data = await res.json();
     vendorMap  = data.vendorMap || {};
-  } catch (_) { /* non-fatal */ }
+    showCardDates(data.lastDates);
+  } catch (_) { showCardDates(null); }
 }
 loadVendorMap();
 
@@ -631,6 +651,7 @@ async function loadToDb() {
 
     const msg = document.getElementById('resultMsg');
     msg.style.display = 'block';
+    if (data.inserted > 0) loadVendorMap();
     const replacedNote = data.replaced > 0 ? ` · ${data.replaced} pendientes (S/) reemplazados por el cargo liquidado (US$)` : '';
     if (data.inserted > 0 && data.skipped === 0) {
       msg.textContent = `✓ ${data.inserted} transacciones cargadas a BigQuery${replacedNote}`;

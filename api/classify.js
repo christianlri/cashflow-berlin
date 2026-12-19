@@ -59,7 +59,7 @@ export default async function handler(req, res) {
         bigquery.query(`
           SELECT card, MAX(date) as last_date
           FROM \`spark-datahub.cashflow.data_bank_native\`
-          WHERE card IN ('N26', 'N26 Family')
+          WHERE card IN ('N26', 'N26 Family', 'Interbank AMEX 6765', 'Interbank Premia')
           GROUP BY card
         `),
       ]);
