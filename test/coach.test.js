@@ -37,3 +37,13 @@ test('MCP initialization, auth, quote and settlement',async t=>{
   assert.equal(rows.length,1);assert.equal(rows[0].status,'confirmed');
   assert.notEqual(normalize({...input,reference:'12:00'},plan).id,rows[0].id);
 });
+test('trip line items, pending expenses and group total',()=>{
+  const travel={...plan,months:{},travel:{[date]:50},trip:{[date]:['City',{Lunch:20,Market:30}]}};
+  assert.equal(daily(travel,[],date).health,null);
+  const x=normalize({...input,category:'Lunch',status:'pending'},travel);
+  const a=daily(travel,[x],date);
+  assert.equal(a.remaining,40);assert.equal(a.categories[0].remaining,10);
+  const b=daily(travel,[x,{...x,category:'Viaje',eur:45}],date);
+  assert.equal(b.remaining,-5);assert.equal(b.health,90);
+  assert.equal(b.categories.at(-1).spent,45);
+});

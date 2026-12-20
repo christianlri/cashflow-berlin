@@ -8,7 +8,7 @@ async function action(plan,name,args){
   if(name==='manual')return {manual:plan.manual};
   const date=today();
   let rows=await store.ledger();
-  if(name==='budget')return {today:daily(plan,rows,date),limits:plan.months,travel:plan.travel,berlin:plan.berlin||{}};
+  if(name==='budget')return {today:daily(plan,rows,date),limits:plan.months,travel:plan.travel,trip:plan.trip,berlin:plan.berlin||{}};
   if(name==='sync'){
     await store.sync(plan,rows);
     return {synced:true,rows:rows.length};
