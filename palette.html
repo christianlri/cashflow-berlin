@@ -577,7 +577,7 @@ async function renderSummary(data) {
   card.innerHTML = `<div class="summary-loading"><div class="spinner-sm"></div>Analizando...</div>`;
 
   const FIXED_CATS  = new Set(['Rent', 'Network', 'Transport']);
-  const ONEOFF_CATS = new Set(['Trip', 'Clothing', 'Tech', 'Christmas Deco', 'Online Shopping']);
+  const ONEOFF_CATS = new Set(['Trip', 'Family Support', 'Clothing', 'Tech', 'Christmas Deco', 'Online Shopping']);
 
   const today          = new Date();
   const todayStr       = today.toISOString().slice(0, 10);
@@ -613,7 +613,7 @@ async function renderSummary(data) {
     categorySpend[r.category] -= eur;
   });
 
-  const FOCUS_CATS = ['Groceries','Delivery','Food','Transport','Health','Clothing','Subscription','Trip','Network','Entertainment','Online Shopping','Services','Other'];
+  const FOCUS_CATS = ['Groceries','Delivery','Food','Transport','Health','Clothing','Subscription','Trip', 'Family Support','Network','Entertainment','Online Shopping','Services','Other'];
 
   const categoryLines = FOCUS_CATS.map(cat => {
     const spent  = Math.round(categorySpend[cat] || 0);

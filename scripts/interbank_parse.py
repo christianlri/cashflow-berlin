@@ -104,6 +104,7 @@ CATEGORY_MAP = {
     "Other":              {"finance_category": "5. True Cash Flow",         "finance_class": "Extra & One-Offs"},
     "Tech":               {"finance_category": "5. True Cash Flow",         "finance_class": "Extra & One-Offs"},
     "Trip":               {"finance_category": "5. True Cash Flow",         "finance_class": "Extra & One-Offs"},
+    "Family Support":     {"finance_category": "5. True Cash Flow",         "finance_class": "Extra & One-Offs"},
     "Housing":            {"finance_category": "3. Vital Surplus",          "finance_class": "Extra & One-Offs"},
     "Income":             {"finance_category": "1. Earnings Net",           "finance_class": ""},
     "Finance":            {"finance_category": "Not Considered",            "finance_class": "Not Considered"},
