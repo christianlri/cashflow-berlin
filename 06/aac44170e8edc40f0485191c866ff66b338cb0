@@ -1,0 +1,32 @@
+COACH.md
+  h_b75b819e3375c7 1-9
+api/mcp.js
+  h_b75b819e3375c7 1-70
+coach.html
+  h_b75b819e3375c7 1-34
+coach.js
+  h_b75b819e3375c7 1-90
+lib/coach-store.js
+  h_b75b819e3375c7 1-41
+lib/coach.js
+  h_b75b819e3375c7 1-52
+package-lock.json
+  h_b75b819e3375c7 1-2114
+package.json
+  h_b75b819e3375c7 5-8
+test/coach.test.js
+  h_b75b819e3375c7 1-39
+vercel.json
+  h_b75b819e3375c7 30-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "06aac44170e8edc40f0485191c866ff66b338cb0",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
