@@ -1,0 +1,20 @@
+api/mcp.js
+  h_b75b819e3375c7 11,36
+coach.html
+  h_b75b819e3375c7 23-24
+coach.js
+  h_b75b819e3375c7 44,58-62,65,67,84,87
+lib/coach.js
+  h_b75b819e3375c7 16,26-27,46,50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "7ca705bcd0d9cb42f126f19fef295490781e4ea9",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
