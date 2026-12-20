@@ -8,7 +8,7 @@ async function action(plan,name,args){
   if(name==='manual')return {manual:plan.manual};
   const date=today();
   let rows=await store.ledger();
-  if(name==='budget')return {today:daily(plan,rows,date),limits:plan.months,travel:plan.travel};
+  if(name==='budget')return {today:daily(plan,rows,date),limits:plan.months,travel:plan.travel,berlin:plan.berlin||{}};
   if(name==='sync'){
     await store.sync(plan,rows);
     return {synced:true,rows:rows.length};
@@ -33,7 +33,7 @@ async function action(plan,name,args){
   }else rows=rows.concat(name==='quote'?items:changes.filter(x=>!map.has(x.id)));
   return {saved:write,changes:write?changes.length:0,synced,items,
     ignored:name==='record'?items.length-changes.length:0,
-    result:[...new Set(items.map(r=>r.date))].map(d=>daily(plan,rows,d<date&&d.slice(0,7)===date.slice(0,7)&&!plan.travel[d]?date:d))};
+    result:[...new Set(items.map(r=>r.date))].map(d=>daily(plan,rows,d<date&&d.slice(0,7)===date.slice(0,7)&&!plan.travel[d]&&!plan.berlin?.[d]?date:d))};
 }
 module.exports=async function handler(req,res){
   res.setHeader('Cache-Control','private, no-store');

@@ -20,6 +20,8 @@
 <small>Al pulsar Leer se envía la imagen al lector Gemini de Cashflow. Oculta números y datos personales. Revisa posibles omisiones, especialmente cargos iguales.</small>
 <button id="ocr">Leer sin guardar</button></details>
 <details><summary>Pegar compras desde ChatGPT</summary>
+<p>Primero copia estas instrucciones a tu chat de Moving to Berlin junto con las capturas. Luego pega aquí las líneas que recibas.</p>
+<button id="copy" class="alt">Copiar instrucciones para el chat</button><textarea id="instructions" hidden readonly rows="6"></textarea>
 <label>Una por línea. Fecha | Cuenta | Comercio | Categoría | Importe | Moneda | Referencia opcional<textarea id="paste" rows="4" placeholder="AAAA-MM-DD|Premia|Wolt|Delivery|18.90|EUR|14:20"></textarea></label>
 <button id="parse">Preparar revisión</button></details>
 <div id="entries"></div>
