@@ -1,0 +1,22 @@
+amex.html
+  h_b75b819e3375c7 287
+clasificar.html
+  h_b75b819e3375c7 233
+lib/categories.js
+  h_b75b819e3375c7 30
+palette.html
+  h_b75b819e3375c7 580,616
+scripts/interbank_parse.py
+  h_b75b819e3375c7 107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "55d4301b6cf7cfa48d8f198922ec126186b21247",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
