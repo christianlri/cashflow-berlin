@@ -1,0 +1,70 @@
+const {McpServer}=require('@modelcontextprotocol/sdk/server/mcp.js');
+const {StreamableHTTPServerTransport}=require('@modelcontextprotocol/sdk/server/streamableHttp.js');
+const {z}=require('zod');
+const {daily,today,normalize,item}=require('../lib/coach');
+const store=require('../lib/coach-store');
+const batch=z.object({items:z.array(item).min(1).max(40),confirm:z.boolean().default(false)}).strict();
+async function action(plan,name,args){
+  if(name==='manual')return {manual:plan.manual};
+  const date=today();
+  let rows=await store.ledger();
+  if(name==='budget')return {today:daily(plan,rows,date),limits:plan.months,travel:plan.travel};
+  if(name==='sync'){
+    await store.sync(plan,rows);
+    return {synced:true,rows:rows.length};
+  }
+  if(!['record','quote'].includes(name))throw Error('tool');
+  const input=batch.parse(args);
+  const items=input.items.map(x=>normalize(x,plan));
+  const map=new Map(rows.map(r=>[r.id,r]));
+  const unique=new Map();
+  for(const x of items){
+    if(name==='record'&&x.date>date)throw Error('future');
+    if(unique.has(x.id)&&name==='record')throw Error('duplicate');
+    unique.set(x.id,x);
+  }
+  const changes=items.filter(x=>!map.has(x.id)||(map.get(x.id).status==='pending'&&x.status==='confirmed'));
+  const write=name==='record'&&input.confirm;
+  let synced=null;
+  if(write){
+    if(changes.length)await store.save(changes);
+    rows=await store.ledger();
+    try{await store.sync(plan,rows);synced=true}catch{synced=false}
+  }else rows=rows.concat(name==='quote'?items:changes.filter(x=>!map.has(x.id)));
+  return {saved:write,changes:write?changes.length:0,synced,items,
+    ignored:name==='record'?items.length-changes.length:0,
+    result:[...new Set(items.map(r=>r.date))].map(d=>daily(plan,rows,d<date&&d.slice(0,7)===date.slice(0,7)&&!plan.travel[d]?date:d))};
+}
+module.exports=async function handler(req,res){
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  if(req.headers.origin&&req.headers.origin!=='https://cashflow-berlin.vercel.app')return res.status(403).end();
+  if(req.method!=='POST')return res.status(405).end();
+  try{
+    const token=/^Bearer ([\w-]{48})$/.exec(req.headers.authorization||'')?.[1];
+    const plan=await store.auth(token);
+    if(!plan){res.setHeader('WWW-Authenticate','Bearer');return res.status(401).json({error:'Acceso requerido'})}
+    const body=req.body;
+    if(body?.action){
+      try{return res.status(200).json(await action(plan,body.action,body.args))}
+      catch(e){return res.status(400).json({error:e.message==='duplicate'?'Dos cargos idénticos. Añade la hora en referencia.':'Revisa fecha, categoría, cuenta y moneda. Si persiste, comprueba el registro antes de reintentar.'})}
+    }
+    const server=new McpServer({name:'cashflow-berlin',version:'1.0.0'});
+    for(const [name,description] of Object.entries({
+      manual:'Leer reglas y supuestos privados del plan.',
+      budget:'Consultar topes diarios en EUR y ritmo de gasto del registro parcial.',
+      quote:'Simular una compra adicional sin guardarla. Nunca incluye pagos de tarjeta.',
+      record:'Registrar gastos positivos una vez revisados. Confirmar con el usuario antes de enviar confirm=true. Misma referencia estable para pendiente y confirmado. Nunca enviar imágenes, claves, pagos ni datos bancarios.'
+    })){
+      const read=name!=='record';
+      server.registerTool(name,{description,inputSchema:['record','quote'].includes(name)?batch.shape:{},annotations:{readOnlyHint:read,destructiveHint:false,idempotentHint:true,openWorldHint:false}},async args=>{
+        try{return {content:[{type:'text',text:JSON.stringify(await action(plan,name,args))}]}}
+        catch{return {isError:true,content:[{type:'text',text:'Revisa los datos, el período y posibles duplicados.'}]}}
+      });
+    }
+    const transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
+    res.once('close',()=>server.close().catch(()=>{}));
+    await server.connect(transport);
+    await transport.handleRequest(req,res,body);
+  }catch{if(!res.headersSent)res.status(503).json({error:'Servicio temporalmente no disponible'})}
+};
