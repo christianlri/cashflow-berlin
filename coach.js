@@ -52,12 +52,15 @@ async function load(){
   by('ask').textContent=rows.length?'¿Algo más desde tu último registro?':'¿Qué has gastado hoy?';
   by('recentTitle').textContent='Compras de hoy ('+rows.length+')';
   by('recent').replaceChildren();
-  for(const r of rows)el('div',r.merchant+' · '+r.account+' · '+euro(r.eur)+(r.status==='pending'?' · Pendiente':''),by('recent')).className='line';
+  for(const r of rows)el('div',r.merchant+(r.expenseDetail?' · '+pathFor(r):'')+' · '+r.account+' · '+euro(r.eur)+(r.status==='pending'?' · Pendiente':''),by('recent')).className='line';
   if(!rows.length)el('p','Sin compras registradas hoy.',by('recent'));
   msg('');
 }
 let revision=0;
 function invalidate(){revision++;staged=null;by('save').hidden=true;by('preview').replaceChildren()}
+function pathFor(r){
+  return [r.trip||data.travel?.[r.date]?'Viaje':'',r.city,r.expenseGroup,r.expenseDetail].filter(Boolean).join(' → ');
+}
 function entry(x={}){
   invalidate();
   const box=el('fieldset','',by('entries'));
@@ -73,6 +76,15 @@ function entry(x={}){
   const merchant=field('merchant','Comercio',x.merchant);
   const category=field('category','Partida del presupuesto','',[]);
   const hint=el('small','',box);
+  const city=field('city','Ciudad',x.city);
+  const group=field('expenseGroup','Grupo de gasto',x.expenseGroup);
+  const detail=field('expenseDetail','Detalle',x.expenseDetail);
+  for(const n of [city,group,detail]){n.maxLength=64;n.placeholder='Automático en la vista previa'}
+  function setCity(){
+    const d=dateField.value,label=data.trip?.[d]?.[0]||'';
+    city.value=label.split(' · ')[0].replace(/^(Llegada a |Regreso a )/i,'')||(data.travel[d]?'':'Berlín');
+  }
+  if(!city.value)setCity();
   function choices(){
     const d=dateField.value,parts=data.trip?.[d]?.[1];
     const list=parts?[...Object.keys(parts),'Viaje']:data.travel[d]?['Viaje']:data.berlin[d]?['Berlín']:Object.keys(data.limits[d.slice(0,7)]||{});
@@ -88,7 +100,8 @@ function entry(x={}){
     category.value=list.includes(value)?value:list.length===1?list[0]:'';
     hint.textContent=!list.length?'Sin presupuesto para esta fecha. Revisa el día.':!category.value?'Revisa la partida antes de continuar.':category.value==='Viaje'?'Sin coincidencia. El gasto descontará del total del viaje.':'Partida propuesta. Puedes cambiarla.';
   }
-  choices();dateField.onchange=choices;merchant.oninput=choices;
+  choices();dateField.onchange=()=>{setCity();choices()};
+  merchant.oninput=()=>{group.value=detail.value='';x.category='';x.kind='';choices()};
   category.onchange=()=>{hint.textContent='Partida elegida manualmente.'};
   field('amount','Importe positivo',x.amount,null,'number').step='.01';
   field('currency','Moneda',x.currency||'EUR',['EUR','PEN','USD']);
@@ -166,8 +179,16 @@ run('quote',async()=>{
   }
   if(!items.length)throw Error('Añade al menos un gasto');
   const version=revision;const r=await call(items.some(i=>i.date>data.today.date)?'quote':'record',{items,confirm:false});if(revision!==version)return;invalidate();
+  for(const [i,row] of (r.items||[]).entries()){
+    const fields=by('entries').children[i].elements;
+    for(const k of ['city','expenseGroup','expenseDetail'])fields[k].value=row[k]||'';
+    el('p',row.merchant+' · '+pathFor(row),by('preview'));
+  }
   for(const summary of r.result)render(summary,el('div','',by('preview')));
-  staged=items;by('save').hidden=r.ignored===items.length||items.some(i=>i.date>data.today.date);
+  staged=items.map((item,i)=>{
+    const row=r.items?.[i];
+    return row?{...item,city:row.city,expenseGroup:row.expenseGroup,expenseDetail:row.expenseDetail}:item;
+  });by('save').hidden=r.ignored===items.length||items.some(i=>i.date>data.today.date);
   el('p','Vista previa · '+items.length+' compras · '+r.ignored+' ya registradas. Nada guardado.',by('preview'));msg('');by('preview').scrollIntoView();
 });
 run('save',async()=>{

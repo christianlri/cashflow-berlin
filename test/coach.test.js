@@ -75,3 +75,17 @@ test('device cookie is HTTP-only, host-only and fingerprint is not the cookie',(
   assert.equal(require('../lib/coach').sha(cookie),fp);
   assert(!header.includes(fp));
 });
+test('trip detail is independent of budget allocation and identity',()=>{
+  const journey={months:{},travel:{[date]:100},trip:{[date]:['Llegada a París',{Lunch:40}]}};
+  const raw={...input,merchant:'Starbucks',category:'Viaje',currency:'EUR'};
+  const x=normalize(raw,journey);
+  assert.deepEqual([x.city,x.expenseGroup,x.expenseDetail],['París','Alimentación','Cafeterías']);
+  const y=normalize({...raw,city:'Gante',expenseDetail:'Desayuno'},journey);
+  assert.equal(y.id,x.id);
+  assert.equal(y.city,'Gante');
+  assert.equal(y.expenseDetail,'Desayuno');
+  assert.equal(require('../lib/coach-bank').bankRow(y).bankCategory,'Trip');
+  assert.equal(daily(journey,[y],date).remaining,60);
+  assert.equal(normalize({...raw,merchant:'Uber Eats'},journey).expenseDetail,'Delivery');
+  assert.equal(normalize({...raw,merchant:'Unknown'},journey).expenseDetail,'Por revisar');
+});
