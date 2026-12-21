@@ -65,6 +65,7 @@ async function listRows(req, res) {
   const limit = Math.min(parseInt(req.query.limit, 10) || 500, MAX_LIMIT);
 
   const where  = [];
+  if(!await require('../lib/coach-session').canView(req))where.push("NOT STARTS_WITH(IFNULL(id,''),'coach:')");
   const params = { limit };
   const types  = { limit: 'INT64' };
 
@@ -101,6 +102,7 @@ async function listRows(req, res) {
 async function updateRow(req, res) {
   const body = req.body || {};
   const id   = body.id;
+  if(String(id).startsWith('coach:'))return res.status(409).json({error:'Registro vinculado al presupuesto.'});
   if (!id) return res.status(400).json({ error: 'Falta el id de la fila' });
 
   const changes = {};
@@ -186,6 +188,7 @@ async function updateRow(req, res) {
 
 async function deleteRows(req, res) {
   const ids = req.body?.ids;
+  if(Array.isArray(ids)&&ids.some(id=>String(id).startsWith('coach:')))return res.status(409).json({error:'Registro vinculado al presupuesto.'});
   if (!Array.isArray(ids) || !ids.length) return res.status(400).json({ error: 'Falta la lista de ids' });
   if (ids.some(id => typeof id !== 'string' || !id)) return res.status(400).json({ error: 'Hay ids inválidos en la lista' });
 
@@ -203,6 +206,7 @@ async function deleteRows(req, res) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control','private, no-store');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');

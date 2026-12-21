@@ -27,6 +27,14 @@ test('MCP initialization, auth, quote and settlement',async t=>{
   await new Promise(ok=>srv.listen(0,'127.0.0.1',ok));t.after(()=>srv.close());
   const post=async(body,key=true)=>fetch('http://127.0.0.1:'+srv.address().port,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream',Authorization:key?'Bearer '+'a'.repeat(48):''},body:JSON.stringify(body)});
   assert.equal((await post({},false)).status,401);
+  const browser=(action,cookie='',origin='https://cashflow-berlin.vercel.app')=>fetch('http://127.0.0.1:'+srv.address().port,{method:'POST',headers:{origin,cookie,'X-Cashflow':'1','Content-Type':'application/json'},body:JSON.stringify({action})});
+  store.history=async()=>[];store.device=async()=>null;
+  const pair=await browser('pair'),cookie=pair.headers.get('set-cookie').split(';')[0];
+  assert.equal((await browser('budget',cookie)).status,401);
+  const {fingerprint}=await pair.json();
+  store.device=async key=>require('../lib/coach').sha(key)===fingerprint?plan:null;
+  assert.equal((await browser('budget',cookie)).status,200);
+  assert.equal((await browser('budget',cookie,'https://example.org')).status,403);
   const rpc=async(method,params)=>(await post({jsonrpc:'2.0',id:1,method,params})).json();
   assert.equal((await rpc('initialize',{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'test',version:'1'}})).result.serverInfo.name,'cashflow-berlin');
   assert.equal((await rpc('tools/list',{})).result.tools.length,4);
@@ -46,4 +54,24 @@ test('trip line items, pending expenses and group total',()=>{
   const b=daily(travel,[x,{...x,category:'Viaje',eur:45}],date);
   assert.equal(b.remaining,-5);assert.equal(b.health,90);
   assert.equal(b.categories.at(-1).spent,45);
+});
+test('bank names, merchant, signs, dynamic accounts and budget',()=>{
+  const {bankRow}=require('../lib/coach-bank');
+  for(const account of ['BCP','N26 Family','N26','Amex','Premia','Visa Travel']){
+    const x=normalize({...input,account,currency:'EUR'},plan);
+    const bank=bankRow(x);
+    assert.equal(bank.eur_amount,-40);assert.equal(bank.original_amount,-40);
+    assert.equal(bank.bankCategory,'Food');
+    assert.equal(daily(plan,[x],date).categories[0].remaining,20);
+    assert.equal(bankRow({...x,trip:true}).bankCategory,'Trip');
+  }
+});
+test('device cookie is HTTP-only, host-only and fingerprint is not the cookie',()=>{
+  const {issue,read}=require('../lib/coach-session');
+  let header;
+  const fp=issue({setHeader:(_,h)=>header=h});
+  assert.match(header,/Secure; HttpOnly; SameSite=Strict/);
+  const cookie=read({headers:{cookie:header}});
+  assert.equal(require('../lib/coach').sha(cookie),fp);
+  assert(!header.includes(fp));
 });

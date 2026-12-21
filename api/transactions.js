@@ -8,6 +8,8 @@ const bigquery = new BigQuery({
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   
+  res.setHeader('Cache-Control','private, no-store');
+  const linked=await require('../lib/coach-session').canView(req);
   const query = `
     SELECT 
       date,
@@ -26,7 +28,7 @@ export default async function handler(req, res) {
       finance_class,
       finance_category
     FROM \`spark-datahub.cashflow.data_bank_native\`
-    WHERE date >= '2025-10-01'
+    WHERE date >= '2025-10-01' AND (${linked?'TRUE':"NOT STARTS_WITH(IFNULL(id,''),'coach:')"})
     ORDER BY date DESC
   `;
 

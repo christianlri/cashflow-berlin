@@ -52,14 +52,14 @@ export default async function handler(req, res) {
         bigquery.query(`
           SELECT commerce, category, COUNT(*) as cnt
           FROM \`spark-datahub.cashflow.data_bank_native\`
-          WHERE commerce IS NOT NULL AND category IS NOT NULL
+          WHERE NOT STARTS_WITH(IFNULL(id,''),'coach:') AND commerce IS NOT NULL AND category IS NOT NULL
           GROUP BY commerce, category
           ORDER BY cnt DESC
         `),
         bigquery.query(`
           SELECT card, MAX(date) as last_date
           FROM \`spark-datahub.cashflow.data_bank_native\`
-          WHERE card IN ('N26', 'N26 Family', 'Interbank AMEX 6765', 'Interbank Premia')
+          WHERE NOT STARTS_WITH(IFNULL(id,''),'coach:') AND card IN ('N26', 'N26 Family', 'Interbank AMEX 6765', 'Interbank Premia')
           GROUP BY card
         `),
       ]);
@@ -135,6 +135,7 @@ export default async function handler(req, res) {
         if (existingKeys.has(key)) { skip(r, 'exists'); continue; }
 
         const ex = existing.find(e => !e.used && e.id && isPendingPair(r, e));
+        if (ex?.id?.startsWith('coach:')) { skip(r,'coach_review'); continue; }
         if (ex) {
           ex.used = true;
           if (normCurrency(r.currency) === 'usd') toReplace.push({ row: r, id: ex.id, old: ex });

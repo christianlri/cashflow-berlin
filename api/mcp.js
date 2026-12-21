@@ -3,12 +3,14 @@ const {StreamableHTTPServerTransport}=require('@modelcontextprotocol/sdk/server/
 const {z}=require('zod');
 const {daily,today,normalize,item}=require('../lib/coach');
 const store=require('../lib/coach-store');
+const session=require('../lib/coach-session');
 const batch=z.object({items:z.array(item).min(1).max(40),confirm:z.boolean().default(false)}).strict();
 async function action(plan,name,args){
   if(name==='manual')return {manual:plan.manual};
   const date=today();
+  if(name==='scan')return require('../lib/coach-reader').extract(args,date);
   let rows=await store.ledger();
-  if(name==='budget')return {today:daily(plan,rows,date),limits:plan.months,travel:plan.travel,trip:plan.trip,berlin:plan.berlin||{}};
+  if(name==='budget')return {date,recent:rows.filter(r=>r.date===date),history:await store.history(),today:daily(plan,rows,date),limits:plan.months,travel:plan.travel,trip:plan.trip,berlin:plan.berlin||{}};
   if(name==='sync'){
     await store.sync(plan,rows);
     return {synced:true,rows:rows.length};
@@ -42,12 +44,28 @@ module.exports=async function handler(req,res){
   if(req.method!=='POST')return res.status(405).end();
   try{
     const token=/^Bearer ([\w-]{48})$/.exec(req.headers.authorization||'')?.[1];
-    const plan=await store.auth(token);
+    const origin='https://cashflow-berlin.vercel.app';
+    const browser=req.headers.origin===origin&&req.headers['x-cashflow']==='1';
+    const actionName=req.body?.action;
+    const key=browser?session.read(req):null;
+    if(browser&&actionName==='logout'){
+      await store.revoke(key);session.issue(res,true);return res.status(200).json({ok:true});
+    }
+    if(browser&&actionName==='pair'){
+      if(key&&await store.device(key))return res.status(200).json({linked:true});
+      const fingerprint=key?require('../lib/coach').sha(key):session.issue(res);
+      return res.status(200).json({fingerprint});
+    }
+    const plan=token?await store.auth(token):key?await store.device(key):null;
     if(!plan){res.setHeader('WWW-Authenticate','Bearer');return res.status(401).json({error:'Acceso requerido'})}
+    if(browser&&actionName==='remember'&&token){
+      const fingerprint=session.issue(res);
+      await store.enroll(fingerprint);return res.status(200).json({linked:true});
+    }
     const body=req.body;
     if(body?.action){
       try{return res.status(200).json(await action(plan,body.action,body.args))}
-      catch(e){return res.status(400).json({error:e.message==='duplicate'?'Dos cargos idénticos. Añade la hora en referencia.':'Revisa fecha, categoría, cuenta y moneda. Si persiste, comprueba el registro antes de reintentar.'})}
+      catch(e){return res.status(400).json({error:body.action==='scan'?'No se pudo leer la captura. Revisa la imagen o añade el gasto a mano.':e.message==='duplicate'?'Dos cargos idénticos. Añade la hora en referencia.':'Revisa fecha, categoría, cuenta y moneda. Si persiste, comprueba el registro antes de reintentar.'})}
     }
     const server=new McpServer({name:'cashflow-berlin',version:'1.0.0'});
     for(const [name,description] of Object.entries({

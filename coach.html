@@ -6,19 +6,36 @@
 <style>
 *{box-sizing:border-box}body{max-width:760px;margin:auto;padding:22px;background:#f5f6ef;color:#143531;font:16px/1.45 system-ui}header{font-weight:750;letter-spacing:2px;font-size:12px;margin:12px 0 24px}h1{font-size:32px;line-height:1.1;margin:.4em 0}section,fieldset{min-width:0;margin:16px 0;background:white;padding:16px;border:1px solid #d5dfd9;border-radius:16px}input,select,button,textarea{width:100%;font:inherit;padding:11px;border-radius:10px;border:1px solid #9ab4ab;background:white;color:inherit;margin:4px 0 10px}button{background:#105449;color:white;font-weight:600;cursor:pointer}button:disabled{opacity:.55}label,small{font-size:14px}summary{cursor:pointer;padding:12px 0}#note{white-space:pre-line;font-weight:600}b{color:#175e50}.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.line{padding:10px 0;border-bottom:1px solid #d5dfd9}.line strong{float:right}.warn{color:#a0390e}button.alt{background:#edf5ee;color:#16473d}#save{position:sticky;bottom:6px} [hidden]{display:none!important}
 .trip{background:#104840;color:#fff;padding:22px;border:none}.trip h2{font-size:clamp(23px,5vw,32px);line-height:1.15;margin:12px 0}.trip small{color:#d8ece6}.trip progress{accent-color:#ffc86d;width:100%;display:block;height:12px;margin:12px 0}.part{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #d5dfd9;padding:14px 0;gap:12px}.part strong{flex-shrink:0;text-align:right}.part b{font-weight:550}
+
+:root{color-scheme:light}body{max-width:720px;margin:auto;padding:18px 16px 70px;background:#f5f6f0}header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}a{color:inherit;text-decoration:none}
+button{cursor:pointer;transition:background .15s,transform .15s;font-weight:650}button:active{transform:translateY(1px)}h2{font-size:21px;letter-spacing:-.4px}h1{font-size:30px;letter-spacing:-1px}
+header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top:0}#login details{margin-top:12px}
+#fingerprint{overflow-wrap:anywhere;display:block;font:14px monospace;padding:12px;background:#f3f5ef}
+.trip{background:linear-gradient(115deg,#073b35,#125a48);position:relative;overflow:hidden;padding:24px;border-radius:20px}
+.trip h2{font-size:clamp(26px,5vw,36px)}.trip progress{height:12px}
+#ask{font-weight:600;margin:12px 0}.part{width:100%;border:0;border-bottom:1px solid #d5dfd9;background:transparent;color:inherit;text-align:left;margin:0;border-radius:0;font-weight:400}.part:hover{background:#e8efe7}.part strong:after{content:" +";color:#277663}
+#check{background:#fff;border-radius:16px;padding:14px;margin:12px 0}.row button{margin:0}.row>*{min-width:0}input,select,textarea{min-width:0;max-width:100%}input[type=checkbox]{width:auto;margin-right:8px}#entries fieldset{margin-top:10px;border-color:#acc8bb;background:#f6faf6;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}fieldset label:nth-of-type(3),fieldset label:nth-of-type(4),fieldset button,fieldset small{grid-column:1/-1}
+#note:not(:empty){border-radius:12px;background:#ffedc8;color:#654100;padding:12px;scroll-margin-top:12px}
+#recent div{overflow-wrap:anywhere}#save{background:#07553c;box-shadow:0 2px 8px #132f2222}#login p,small{color:#46655c}
 </style>
-<header>CASHFLOW &nbsp; / &nbsp; BERLIN</header>
+<header><a href="/">← CASHFLOW / BERLIN</a><span id="stamp"></span></header>
 <h1>Presupuesto de hoy</h1>
-<section id="login"><form id="auth"><label>Clave personal<input type="password" id="key" required autocomplete="current-password"></label><button>Consultar mi plan</button></form></section>
 <p id="note" role="status"></p>
-<main hidden id="app">
+<section id="login" hidden><h2>Vincula tu dispositivo</h2>
+<p>Autoriza este navegador una vez para abrir tu presupuesto sin escribir la clave durante 90 días. Solo en dispositivos personales.</p>
+<button id="pair">Vincular sin clave</button>
+<div id="pairing" hidden><p>Envía este identificador a tu chat de Codex de Cashflow para autorizar este dispositivo. Después pulsa Comprobar.</p><code id="fingerprint"></code><button class="alt" id="copyDevice">Copiar identificador</button><button id="checkDevice">Comprobar vinculación</button></div>
+<details id="fallback"><summary>Ya tengo mi clave personal</summary><form id="auth"><label>Clave personal<input type="password" id="key" required autocomplete="current-password"></label>
+<label><input id="remember" type="checkbox" checked>Recordar este dispositivo</label><button>Entrar</button></form></details></section>
+<datalist id="accounts"><option>Premia</option><option>Amex</option><option>BCP</option><option>N26</option><option>N26 Family</option><option>Efectivo</option></datalist><main hidden id="app">
+<div id="check"><div id="ask">¿Qué has gastado hoy?</div><div class="row"><button id="quick">+ Anotar gasto</button><button class="alt" id="upload">Leer capturas</button></div></div>
 <div id="report"></div>
-<section><h2>Revisar gastos</h2>
-<details><summary>Leer una captura de Interbank</summary>
-<label>Tarjeta<select id="account"><option>Premia</option><option>Amex</option></select></label>
-<label>Año de los cargos<input id="year" type="number"></label>
-<label>Captura recortada, JPG o PNG<input type="file" id="file" accept="image/png,image/jpeg"></label>
-<small>Al pulsar Leer se envía la imagen al lector Gemini de Cashflow. Oculta números y datos personales. Revisa posibles omisiones, especialmente cargos iguales.</small>
+<details id="recentBox"><summary id="recentTitle">Compras de hoy</summary><div id="recent"></div></details>
+<section id="review"><h2>Registrar compras</h2>
+<details id="scanner"><summary>Leer una o varias capturas</summary>
+<label>Cuenta de estas capturas<select id="account"><option value="">Detectar en cada imagen</option><option>BCP</option><option>Premia</option><option>Amex</option><option>N26</option><option>N26 Family</option></select></label>
+<label>Capturas o recibos<input type="file" id="file" multiple accept="image/*"></label>
+<small>Al pulsar Leer se envía la imagen a Gemini. Oculta datos personales y números de tarjeta. Revisa cargos iguales, reembolsos, fechas y moneda antes de guardar.</small>
 <button id="ocr">Leer sin guardar</button></details>
 <details><summary>Pegar compras desde ChatGPT</summary>
 <p>Primero copia estas instrucciones a tu chat de Moving to Berlin junto con las capturas. Luego pega aquí las líneas que recibas.</p>
@@ -27,11 +44,11 @@
 <button id="parse">Preparar revisión</button></details>
 <div id="entries"></div>
 <button class="alt" id="new">+ Añadir gasto manual</button>
-<button id="quote">Simular sin guardar</button>
+<button id="quote">Ver impacto sin guardar</button>
 <div id="preview" aria-live="polite"></div>
-<button hidden id="save">Confirmar y registrar</button>
+<button hidden id="save">Guardar en Cashflow y actualizar presupuesto</button>
 </section>
 <button id="refresh" class="alt">Actualizar resumen en Drive</button>
-<button id="exit" class="alt">Cerrar sesión</button>
+<button id="exit" class="alt">Cerrar y desvincular</button>
 </main>
-<script src="/coach.js?v=trip1"></script></html>
+<script src="/coach.js?v=mobile2"></script></html>
