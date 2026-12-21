@@ -1,0 +1,40 @@
+COACH.md
+  h_b75b819e3375c7 3,5,7,9
+api/classify.js
+  h_b75b819e3375c7 55,62,138
+api/mcp.js
+  h_b75b819e3375c7 6,11,13,47-59,61-64,68
+api/rows.js
+  h_b75b819e3375c7 68,105,191,209
+api/transactions.js
+  h_b75b819e3375c7 11-12,31
+coach.html
+  h_b75b819e3375c7 9-19,21,24-31,33-38,47,49,52,54
+coach.js
+  h_b75b819e3375c7 8,25-26,49-57,59-60,71-75,80-87,89,91-92,99-100,104-123,125,137-146,148-159,163-166,168,170-171,176-177
+index.html
+  h_b75b819e3375c7 166-171
+lib/coach-bank.js
+  h_b75b819e3375c7 1-37
+lib/coach-reader.js
+  h_b75b819e3375c7 1-21
+lib/coach-session.js
+  h_b75b819e3375c7 1-17
+lib/coach-store.js
+  h_b75b819e3375c7 25-42,50
+lib/coach.js
+  h_b75b819e3375c7 7,17,21
+test/coach.test.js
+  h_b75b819e3375c7 30-37,58-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8f7c096ae888bb38c83fe3c72e61a6c06aabcd58",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
