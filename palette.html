@@ -382,7 +382,7 @@
     .nav-header { padding: 18px 20px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
     .nav-logo-mark { width: 24px; height: 24px; background: var(--grad); border-radius: 6px; flex-shrink: 0; }
     .nav-logo-name { font-size: 15px; font-weight: 700; letter-spacing: -0.5px; background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
-    .nav-links { padding: 12px 8px; flex: 1; }
+    .nav-links { padding: 12px 8px; flex: 1; overflow-y: auto; }
     .nav-link { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 500; color: var(--ink-soft); transition: background 0.15s; }
     .nav-link:hover { background: var(--bg); color: var(--ink); }
     .nav-link.active { background: rgba(115,119,236,0.1); color: var(--blue); font-weight: 600; }
@@ -403,6 +403,7 @@
   </div>
   <div class="nav-links">
     <a href="/palette"    class="nav-link active"><span class="nav-link-icon">📊</span> Dashboard</a>
+    <a href="/presupuesto" class="nav-link"><span class="nav-link-icon">🎯</span> Presupuesto de hoy</a>
     <a href="/pl"         class="nav-link"><span class="nav-link-icon">📑</span> P&amp;L</a>
     <a href="/datos"      class="nav-link"><span class="nav-link-icon">🗂️</span> Datos</a>
     <a href="/recurrentes" class="nav-link"><span class="nav-link-icon">🔁</span> Recurrentes</a>

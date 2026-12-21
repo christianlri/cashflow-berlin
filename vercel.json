@@ -60,6 +60,10 @@
     {
       "src": "/recurrentes",
       "dest": "/recurrentes.html"
+    },
+    {
+      "src": "/presupuesto",
+      "dest": "/coach.html"
     }
   ]
 }
