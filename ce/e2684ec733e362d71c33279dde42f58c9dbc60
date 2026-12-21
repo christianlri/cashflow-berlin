@@ -1,0 +1,32 @@
+amex.html
+  h_b75b819e3375c7 132,166
+clasificar.html
+  h_b75b819e3375c7 126,147
+coach.html
+  h_b75b819e3375c7 21
+datos.html
+  h_b75b819e3375c7 193,213
+despensa.html
+  h_b75b819e3375c7 121,142
+index.html
+  h_b75b819e3375c7 166
+palette.html
+  h_b75b819e3375c7 385,406
+pl.html
+  h_b75b819e3375c7 237,257
+recurrentes.html
+  h_b75b819e3375c7 210,231
+vercel.json
+  h_b75b819e3375c7 63-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "cee2684ec733e362d71c33279dde42f58c9dbc60",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
