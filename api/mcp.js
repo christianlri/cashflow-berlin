@@ -8,6 +8,7 @@ const batch=z.object({items:z.array(item).min(1).max(40),confirm:z.boolean().def
 async function action(plan,name,args){
   if(name==='manual')return {manual:plan.manual};
   const date=today();
+  if(name==='describe')return require('../lib/coach-reader').describe(args,plan,date);
   if(name==='scan')return require('../lib/coach-reader').extract(args,date);
   let rows=await store.ledger();
   if(name==='budget')return {date,recent:rows.filter(r=>r.date===date),history:await store.history().catch(()=>[]),today:daily(plan,rows,date),limits:plan.months,travel:plan.travel,trip:plan.trip,berlin:plan.berlin||{}};
@@ -65,7 +66,7 @@ module.exports=async function handler(req,res){
     const body=req.body;
     if(body?.action){
       try{return res.status(200).json(await action(plan,body.action,body.args))}
-      catch(e){return res.status(400).json({error:body.action==='scan'?'No se pudo leer la captura. Revisa la imagen o añade el gasto a mano.':e.message==='duplicate'?'Dos cargos idénticos. Añade la hora en referencia.':'Revisa fecha, categoría, cuenta y moneda. Si persiste, comprueba el registro antes de reintentar.'})}
+      catch(e){return res.status(400).json({error:body.action==='describe'?'No se pudo interpretar la nota. Prueba con texto breve, comercio, importe y cuenta.':body.action==='scan'?'No se pudo leer la captura. Revisa la imagen o añade el gasto a mano.':e.message==='duplicate'?'Dos cargos idénticos. Añade la hora en referencia.':'Revisa fecha, categoría, cuenta y moneda. Si persiste, comprueba el registro antes de reintentar.'})}
     }
     const server=new McpServer({name:'cashflow-berlin',version:'1.0.0'});
     for(const [name,description] of Object.entries({

@@ -177,3 +177,93 @@ run('save',async()=>{
   by('note').scrollIntoView();
 });
 run('refresh',async()=>{await call('sync');msg('Drive actualizado.');await load()});
+
+// Keep recordings in memory until the user explicitly requests transcription.
+const info=text=>by('voiceInfo').textContent=text;
+let recording,clip,timer;
+function discardClip(){
+  if(clip)URL.revokeObjectURL(by('player').src);
+  by('player').removeAttribute('src');clip=null;by('clip').hidden=true;
+}
+by('discard').onclick=()=>{discardClip();info('Audio descartado.')};
+function stopMic(){
+  if(recording?.state==='recording')recording.stop();
+  clearTimeout(timer);
+  recording?.stream.getTracks().forEach(t=>t.stop());
+}
+window.addEventListener('pagehide',stopMic);
+by('mic').onclick=async()=>{
+  if(recording?.state==='recording'){stopMic();return}
+  let stream;
+  by('mic').disabled=true;
+  try{
+    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error();
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const rec=new MediaRecorder(stream),chunks=[];
+    recording=rec;
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    rec.onstop=()=>{
+      clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());
+      by('mic').textContent='● Grabar audio';by('interpret').disabled=false;
+      if(!chunks.length){info('No se recibió audio. Usa el dictado del teclado.');return}
+      discardClip();clip=new Blob(chunks,{type:rec.mimeType});
+      by('player').src=URL.createObjectURL(clip);by('clip').hidden=false;
+      info('Escucha tu nota y pulsa Transcribir para pasarla a texto.');
+    };
+    rec.start();discardClip();timer=setTimeout(stopMic,45000);
+    by('mic').textContent='■ Detener';by('interpret').disabled=true;info('Grabando · máximo 45 segundos');
+  }catch{stream?.getTracks().forEach(t=>t.stop());info('No se pudo abrir el micrófono. Escribe o usa el dictado de tu teclado.')}
+  finally{by('mic').disabled=false}
+};
+async function wav(blob){
+  const ctx=new AudioContext();
+  try{
+    const source=await ctx.decodeAudioData(await blob.arrayBuffer());
+    const rate=16000,n=Math.ceil(Math.min(46,source.duration)*rate);
+    const offline=new OfflineAudioContext(1,n,rate),src=offline.createBufferSource();
+    src.buffer=source;src.connect(offline.destination);src.start();
+    const samples=(await offline.startRendering()).getChannelData(0);
+    const bytes=new Uint8Array(44+n*2),view=new DataView(bytes.buffer);
+    for(const [pos,text] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])bytes.set(new TextEncoder().encode(text),pos);
+    for(const [pos,value] of [[4,36+n*2],[16,16],[24,rate],[28,rate*2],[40,n*2]])view.setUint32(pos,value,true);
+    for(const [pos,value] of [[20,1],[22,1],[32,2],[34,16]])view.setUint16(pos,value,true);
+    samples.forEach((v,i)=>view.setInt16(44+2*i,Math.max(-1,Math.min(1,v))*32767,true));
+    return new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=no;reader.readAsDataURL(new Blob([bytes]))});
+  }finally{await ctx.close()}
+}
+by('transcribe').onclick=async()=>{
+  for(const id of ['mic','discard','transcribe','interpret'])by(id).disabled=true;
+  try{
+    info('Transcribiendo…');
+    const {transcript}=await call('describe',{audio:await wav(clip)});
+    if(!transcript)throw Error();
+    by('expenseNote').value=[by('expenseNote').value,transcript].filter(Boolean).join('\n');
+    discardClip();info('Corrige el texto si hace falta y pulsa Interpretar texto.');
+  }catch{info('No se pudo transcribir. Intenta de nuevo o usa el dictado del teclado.')}
+  finally{for(const id of ['mic','discard','transcribe','interpret'])by(id).disabled=false}
+};
+by('interpret').onclick=async()=>{
+  const text=by('expenseNote').value.trim();
+  if(!text){by('expenseNote').focus();info('Escribe el comercio y el importe.');return}
+  by('interpret').disabled=true;by('mic').disabled=true;
+  try{
+    info('Interpretando…');
+    const {items}=await call('describe',{text});
+    if(!items.length){info('No encontré una compra con importe. Añade el comercio y cuánto pagaste.');return}
+    const boxes=items.map(x=>entry(x));
+    if(by('expenseNote').value.trim()===text)by('expenseNote').value='';
+    const status='Revisa las compras propuestas. Aún no se ha guardado nada.';
+    info(status);msg('');
+    for(const box of boxes){
+      const x=box.elements;
+      if(!x.account.value)x.account.placeholder='Falta la cuenta';
+      const price=Number(x.amount.value);
+      if(x.currency.value==='EUR'&&x.date.value===data.today.date&&data.today.city&&items.length===1&&!by('entries').children[1]){
+        const left=data.today.remaining-price;
+        const estimate=el('small','Si es un gasto nuevo, '+(left<0?'superarías el tope en ':'quedarían ')+euro(Math.abs(left))+' hoy.',box);box.addEventListener('input',()=>estimate.remove(),{once:true});
+      }
+    }
+    boxes[0].scrollIntoView({block:'start'});
+  }catch(e){info(e.message)}
+  finally{by('interpret').disabled=false;by('mic').disabled=false}
+};
