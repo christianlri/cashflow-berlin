@@ -1,0 +1,28 @@
+coach.html
+  h_b75b819e3375c7 61
+coach.js
+  h_b75b819e3375c7 55,61-63,79-87,103-104,182-186,188-191
+lib/coach-bank.js
+  h_b75b819e3375c7 18-19,32-34,37-38
+lib/coach-detail.js
+  h_b75b819e3375c7 1-36
+lib/coach-reader.js
+  h_b75b819e3375c7 4,23-27,31,42,53
+lib/coach-store.js
+  h_b75b819e3375c7 21
+lib/coach.js
+  h_b75b819e3375c7 6,8,23
+test/coach.test.js
+  h_b75b819e3375c7 78-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "69f911486e6a87df80c4fc1a90120db6ca2b74c5",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
