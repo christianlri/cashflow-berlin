@@ -10,7 +10,7 @@ async function action(plan,name,args){
   const date=today();
   if(name==='scan')return require('../lib/coach-reader').extract(args,date);
   let rows=await store.ledger();
-  if(name==='budget')return {date,recent:rows.filter(r=>r.date===date),history:await store.history(),today:daily(plan,rows,date),limits:plan.months,travel:plan.travel,trip:plan.trip,berlin:plan.berlin||{}};
+  if(name==='budget')return {date,recent:rows.filter(r=>r.date===date),history:await store.history().catch(()=>[]),today:daily(plan,rows,date),limits:plan.months,travel:plan.travel,trip:plan.trip,berlin:plan.berlin||{}};
   if(name==='sync'){
     await store.sync(plan,rows);
     return {synced:true,rows:rows.length};
