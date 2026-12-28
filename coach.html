@@ -2,7 +2,7 @@
 <html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src blob:; img-src blob: 'self'; base-uri 'none'; form-action 'none'">
-<title>Cashflow Berlin · Hoy</title>
+<title>Cashflow Berlin · La cartera</title>
 <style>
 *{box-sizing:border-box}body{max-width:760px;margin:auto;padding:22px;background:#f5f6ef;color:#143531;font:16px/1.45 system-ui}header{font-weight:750;letter-spacing:2px;font-size:12px;margin:12px 0 24px}h1{font-size:32px;line-height:1.1;margin:.4em 0}section,fieldset{min-width:0;margin:16px 0;background:white;padding:16px;border:1px solid #d5dfd9;border-radius:16px}input,select,button,textarea{width:100%;font:inherit;padding:11px;border-radius:10px;border:1px solid #9ab4ab;background:white;color:inherit;margin:4px 0 10px}button{background:#105449;color:white;font-weight:600;cursor:pointer}button:disabled{opacity:.55}label,small{font-size:14px}summary{cursor:pointer;padding:12px 0}#note{white-space:pre-line;font-weight:600}b{color:#175e50}.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.line{padding:10px 0;border-bottom:1px solid #d5dfd9}.line strong{float:right}.warn{color:#a0390e}button.alt{background:#edf5ee;color:#16473d}#save{position:sticky;bottom:6px} [hidden]{display:none!important}
 .trip{background:#104840;color:#fff;padding:22px;border:none}.trip h2{font-size:clamp(23px,5vw,32px);line-height:1.15;margin:12px 0}.trip small{color:#d8ece6}.trip progress{accent-color:#ffc86d;width:100%;display:block;height:12px;margin:12px 0}.part{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #d5dfd9;padding:14px 0;gap:12px}.part strong{flex-shrink:0;text-align:right}.part b{font-weight:550}
@@ -17,9 +17,9 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 #check{background:#fff;border-radius:16px;padding:14px;margin:12px 0}.row button{margin:0}.row>*{min-width:0}input,select,textarea{min-width:0;max-width:100%}input[type=checkbox]{width:auto;margin-right:8px}#entries fieldset{margin-top:10px;border-color:#acc8bb;background:#f6faf6;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}fieldset label:nth-of-type(3),fieldset label:nth-of-type(4),fieldset button,fieldset small{grid-column:1/-1}
 #note:not(:empty){border-radius:12px;background:#ffedc8;color:#654100;padding:12px;scroll-margin-top:12px}
 #recent div{overflow-wrap:anywhere}#save{background:#07553c;box-shadow:0 2px 8px #132f2222}#login p,small{color:#46655c}
-</style><link rel="stylesheet" href="/wallet.css?v=2">
-<header><a href="/palette">← PALETTE</a><span id="stamp"></span></header>
-<h1>Mi billetera</h1>
+</style><link rel="stylesheet" href="/wallet.css?v=3">
+<header><a href="/palette">‹ &nbsp; PALETTE</a><em>Berlin</em><span id="stamp"></span></header>
+<h1>La <i>cartera</i></h1>
 <p id="note" role="status"></p>
 <section id="login" hidden><h2>Vincula tu dispositivo</h2>
 <p>Autoriza este navegador una vez para abrir tu presupuesto sin escribir la clave durante 90 días. Solo en dispositivos personales.</p>
@@ -28,7 +28,7 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 <details id="fallback"><summary>Ya tengo mi clave personal</summary><form id="auth"><label>Clave personal<input type="password" id="key" required autocomplete="current-password"></label>
 <label><input id="remember" type="checkbox" checked>Recordar este dispositivo</label><button>Entrar</button></form></details></section>
 <datalist id="accounts"><option>Premia</option><option>Amex</option><option>BCP</option><option>N26</option><option>N26 Family</option><option>Efectivo</option></datalist><main hidden id="app">
-<section id="coupons" aria-live="polite">Consultando cupones…</section><div id="check"><div id="ask">¿Qué has gastado hoy?</div><label for="expenseNote">Escribe o graba una nota en español</label>
+<section id="coupons" aria-live="polite">Consultando cupones…</section><a class="add" href="#check">＋ &nbsp; Registrar gasto</a><div id="check"><div id="ask">¿Qué has gastado hoy?</div><label for="expenseNote">Escribe o graba una nota en español</label>
 <textarea id="expenseNote" lang="es" rows="2" maxlength="1500" placeholder="Pagué 16,50 euros en Burger King con BCP y 8 en waffles con N26."></textarea>
 <div class="row"><button id="mic" class="alt">● Grabar audio</button><button id="interpret">Interpretar texto</button></div>
 <div id="clip" hidden><audio id="player" controls style="width:100%"></audio><div class="row"><button id="discard" class="alt">Descartar</button><button id="transcribe">Transcribir</button></div></div>
@@ -58,4 +58,4 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 <button id="refresh" class="alt">Actualizar resumen en Drive</button>
 <button id="exit" class="alt">Cerrar y desvincular</button>
 </main>
-<script src="/wallet.js?v=2"></script><script src="/coach.js?v=wallet2"></script></html>
+<script src="/wallet.js?v=3"></script><script src="/coach.js?v=wallet2"></script></html>

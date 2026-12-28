@@ -26,11 +26,6 @@ if(typeof module!=='undefined')module.exports={allocateWeek};
 
 function showWallet(root,weeks,date,reload){
   const names=['Supermercado','Restaurantes','Delivery'];
-  const paths=[
-    'M3 4h3l3 12h10l2-9H7M10 20h.1M18 20h.1',
-    'M4 3v6q0 3 3 3t3-3V3M7 3v18M19 21V3q-5 4-5 11h5',
-    'M3 8h18v13H3zM8 10V7a4 4 0 0 1 8 0v3M9 15h6'
-  ];
   const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('es',{day:'numeric',month:'short'});
   const money=n=>(n/100).toLocaleString('es-ES',{style:'currency',currency:'EUR',minimumFractionDigits:n%100?2:0});
   const node=(parent,tag,cls,label='')=>{const x=document.createElement(tag);x.className=cls;x.textContent=label;parent.append(x);return x};
@@ -60,21 +55,27 @@ function showWallet(root,weeks,date,reload){
     const {passes,open,left,cap,spent,closed,reserve,extra}=allocateWeek(w,date,swaps);
     body.replaceChildren();
     const hero=node(body,'div','w-hero');
-    node(hero,'div','w-caption',closed?'SEMANA CERRADA':future?'PRÓXIMA SEMANA':'DISPONIBLE ESTA SEMANA');
-    node(hero,'div','w-total',money(Math.abs(left))+(left<0?' de exceso':closed?' de ahorro':''));
-    node(hero,'div','',money(spent)+' de '+money(cap)+' usados');
+    node(hero,'div','w-caption',left<0?'Exceso':closed?'Ahorro al cierre':future?'Previsión':'Disponible');
+    node(hero,'div','w-total'+(left%100?' long':''),money(Math.abs(left)));
+    node(hero,'div','w-spent',money(spent)+' de '+money(cap)+' usados');
     const bar=node(hero,'progress','');bar.max=cap;bar.value=spent;bar.setAttribute('aria-label','Presupuesto utilizado');
-    if(!closed)node(hero,'div','w-summary',open.length+' cupones · '+(reserve<0?'Ajusta '+money(-reserve)+' entre ellos':'Ahorro provisional '+money(reserve)));
     const prior=weeks.filter(x=>x.end<date).reduce((s,x)=>s+allocateWeek(x,date).left,0);
-    node(body,'div','w-saved',prior<0?'Exceso neto de semanas cerradas '+money(-prior):'Ahorro neto de semanas cerradas  '+money(prior));
-    node(body,'h2','',closed?'Resumen de cupones':'Elige tu cupón');
-    node(body,'small','',closed?'El saldo no pasa a la semana siguiente.':'Úsalos en cualquier orden. Toca uno para ver los detalles.');
+    const line=node(body,'div','w-figures');
+    function figure(label,value){
+      const cell=node(line,'div','');
+      node(cell,'small','',label);
+      node(cell,'strong','',money(Math.abs(value)));
+    }
+    const balance=closed?left:reserve;
+    figure(balance<0?'Por compensar':closed?'Ahorro al cierre':'Ahorro provisional',balance);
+    figure(prior<0?'Exceso acumulado':'Ahorro acumulado',prior);
+    const title=node(body,'h2','',closed?'Colección anterior':'Mis cupones');
+    node(title,'span','',closed?'Cerrada':open.length+(open.length===1?' disponible':' disponibles'));
     for(let i=0;i<3;i++){
       const list=passes.filter(p=>p.group===i);
       const card=node(body,'div','w-pass w-'+i+(!list.length?' empty':''));
       const head=node(card,'div','w-head');
-      const icon=node(head,'span','w-icon');
-      icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>';
+      node(head,'span','w-icon',['I','II','III'][i]);
       node(head,'span','',names[i]);
       node(head,'span','w-count',list.length?(closed?list.filter(p=>p.visit).length+' usados':open.filter(p=>p.group===i).length+' de '+list.length):'Sin cupones');
       const grid=node(card,'div','w-grid');
@@ -107,8 +108,11 @@ function showWallet(root,weeks,date,reload){
       }
       for(const v of extra.filter(x=>x.group===i))node(card,'div','w-extra','Sin cupón · '+v.name+' · '+money(v.cents));
     }
-    node(body,'small','w-foot','BigQuery · Una visita por comercio, tarjeta, categoría y día. Se usa el cupón más pequeño que cubra la compra o el mayor si ninguno alcanza. El ahorro es presupuesto sin gastar. El cierre se recalcula si llegan cargos atrasados.');
-    if(w.start==='2026-12-28')node(body,'small','w-foot','La cena de madrugada ya se descontó al definir los 132 €.');
+    const rules=node(body,'details','w-rules');
+    node(rules,'summary','','Cómo funciona la cartera');
+    node(rules,'small','w-foot','Puedes usar los cupones en cualquier orden. El sobrante de cada semana se suma al ahorro acumulado y los excesos lo reducen. La semana siguiente empieza con su propio presupuesto.');
+    node(rules,'small','w-foot','BigQuery · Una visita por comercio, tarjeta, categoría y día. Se usa el cupón más pequeño que cubra la compra o el mayor si ninguno alcanza. El ahorro es presupuesto sin gastar. El cierre se recalcula si llegan cargos atrasados.');
+    if(w.start==='2026-12-28')node(rules,'small','w-foot','La cena de madrugada ya se descontó al definir los 132 €.');
   }
   select.onchange=draw;draw();
 }
