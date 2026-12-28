@@ -1,0 +1,22 @@
+coach.html
+  h_b75b819e3375c7 5,20-22,31,61
+estate.svg
+  h_b75b819e3375c7 1-29
+herb.svg
+  h_b75b819e3375c7 1
+wallet.css
+  h_b75b819e3375c7 1-20,22-43,45-60
+wallet.js
+  h_b75b819e3375c7 58-60,63-73,78,111-115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b9764b9a80d7bf3b293808b4cd2ddb790360319d",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
