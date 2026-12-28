@@ -1,0 +1,38 @@
+body{background:#f2f3f5;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+h1{font-size:34px;letter-spacing:-1.4px;margin-bottom:10px}
+#coupons{background:none;border:none;padding:0;max-width:530px;margin:0 auto 22px;color:#192425;font-variant-numeric:tabular-nums}
+#coupons button,#coupons select{margin:0;width:auto;border:0;color:inherit}
+#coupons .w-nav,.w-head{display:flex;align-items:center;gap:10px}
+#coupons .w-nav{justify-content:space-between;margin-bottom:12px}
+#coupons select,#coupons .w-refresh{border-radius:24px;background:white;min-height:44px;font-weight:600;padding:8px 14px}
+#coupons .w-refresh{font-size:23px;width:44px;padding:0}
+.w-hero,.w-pass{border-radius:23px;padding:19px;box-shadow:0 6px 15px #1a30300c;overflow:hidden}
+.w-hero{color:white;background:radial-gradient(ellipse at 108% -20%,#408971,transparent 58%),linear-gradient(125deg,#15282c,#103e38);padding:22px;font-size:14px}
+.w-caption{font-size:11px;letter-spacing:1.55px;font-weight:700;color:#c2ecdc}
+.w-total{font-weight:690;font-size:clamp(30px,10vw,46px);letter-spacing:-1.6px;line-height:1.36}
+.w-hero progress{appearance:none;display:block;width:100%;margin:16px 0 12px;height:7px;accent-color:#98f0bf;border:0;background:#ffffff30;border-radius:10px;overflow:hidden}
+.w-hero progress::-webkit-progress-bar{background:transparent}
+.w-hero progress::-webkit-progress-value{background:#98f0bf}
+.w-summary{font-weight:600;color:#d4fae8}
+.w-saved{text-align:center;background:#e2ebfb;color:#225093;border-radius:14px;font-weight:600;font-size:14px;margin:9px 0 18px;padding:10px}
+#coupons h2{margin:0 0 3px;letter-spacing:-.7px}
+#coupons small{display:block;font-size:13px;color:#526063}
+.w-pass{margin-top:12px;background:linear-gradient(115deg,#c8f4dc,#9fe6c1);color:#103e34;padding:15px}
+.w-1{background:linear-gradient(115deg,#ffe4cc,#ffc491);color:#652f0c}
+.w-2{background:linear-gradient(115deg,#e6dfff,#c8beff);color:#39296c}
+.empty{background:#e2e5e9;color:#515b66;box-shadow:none}
+.w-head{font-size:17px;font-weight:700;letter-spacing:-.45px}
+.w-count{margin-left:auto;font-size:13px;letter-spacing:0;font-weight:600}
+.w-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#ffffff90}
+.w-icon svg{width:21px;height:21px}
+.w-grid:not(:empty){display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:7px;margin-top:12px}
+#coupons .w-ticket{background:#ffffffdb;box-shadow:0 2px 6px #0001;padding:9px 2px;font-size:20px;letter-spacing:-.6px;border-radius:12px;min-width:0}
+.w-ticket span{display:block;border-top:1px dashed #28343140;margin:6px 5px 0;padding-top:5px;font-size:11px;letter-spacing:0;font-weight:550}
+#coupons .w-ticket[aria-expanded=true]{box-shadow:inset 0 0 0 2px currentColor}
+#coupons .done{background:#e8ebee;color:#52606b}
+#coupons .high{background:#fff1b0;color:#7a4000}
+.w-detail:not(:empty),.w-extra{margin-top:12px;font-weight:600;overflow-wrap:anywhere;font-size:15px}
+#coupons .w-detail small{color:inherit;font-weight:400;margin:5px 0}
+#coupons .w-move{background:#ffffffbc;font-size:14px;min-height:44px;margin:5px 5px 0 0}
+.w-foot{margin:12px 4px 0}
+@media(max-width:360px){.w-pass{padding:10px}.w-grid:not(:empty){grid-template-columns:repeat(auto-fit,minmax(74px,1fr))}.w-head{font-size:15px;gap:6px}}

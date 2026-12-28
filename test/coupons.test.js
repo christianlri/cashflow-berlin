@@ -17,3 +17,24 @@ test('Cena ya descontada y registro genérico de Berlín',()=>{
  const w=coupons([dinner,{...dinner,eur:-20},{...dinner,category:'Food',detail:'Restaurantes',commerce:'Mostro'}],dinner.day);
  assert.deepEqual(w[0].items.map(x=>x.spent),[0,1818,2000]);
 });
+const {allocateWeek}=require('../wallet');
+test('Ahorro al cierre, sin arrastre, y cupón más pequeño suficiente',()=>{
+ const day='2026-12-29';
+ const weeks=coupons([{...row,day,eur:-40},{...row,day,category:'Food',commerce:'KFC',eur:-32}],day);
+ const a=allocateWeek(weeks[0],day);
+ assert.equal(a.reserve,1100);
+ assert.deepEqual(a.open.map(p=>p.value),[3500,1400]);
+ const b=allocateWeek(weeks[0],'2027-01-01');
+ assert.equal(b.reserve,6000);
+ assert.equal(b.open.length,0);
+ assert.equal(allocateWeek(weeks[1],'2027-01-01').left,10900);
+});
+test('Intercambio y exceso no crean saldo',()=>{
+ const day='2026-12-29';
+ const w=coupons([{...row,day,eur:-39,category:'Delivery'}],day)[0];
+ assert.equal(allocateWeek(w,day).extra.length,1);
+ const result=allocateWeek(w,day,{'0-0':2});
+ assert.equal(result.extra.length,0);
+ assert.equal(result.reserve,-400);
+ assert.equal(result.left,9300);
+});

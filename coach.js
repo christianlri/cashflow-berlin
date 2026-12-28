@@ -296,47 +296,7 @@ async function refreshCoupons(){
   try{
     const {weeks,date}=await call('coupons');
     if(seq!==couponRequest)return;
-    const previous=root.querySelector('select')?.value;
-    root.replaceChildren();
-    el('h2','Cupones de comida',root);
-    const select=el('select','',root);
-    select.setAttribute('aria-label','Semana de consumo');
-    const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('es',{day:'numeric',month:'short'});
-    for(const w of weeks){
-      const active=date>=w.start&&date<=w.end;
-      const option=el('option',(active?'Esta semana · ':'')+fmt(w.start)+' – '+fmt(w.end),select);
-      option.value=w.start;
-      option.selected=previous?w.start===previous:active;
-    }
-    const box=el('div','',root);
-    function draw(){
-      const w=weeks[select.selectedIndex];
-      box.replaceChildren();
-      const left=w.items.reduce((n,x)=>n+x.cap*100-x.spent,0);
-      const total=w.items.reduce((n,x)=>n+x.cap,0);
-      el('div',euro(Math.abs(left)/100)+(left<0?' de exceso':' libres')+' · '+total+' €',box).className='balance'+(left<0?' over':'');
-      w.items.forEach((x,i)=>{
-        const title=['🛒 Supermercado','🍽️ Restaurantes','🛵 Delivery'][i];
-        const d=el('details','',box),s=el('summary','',d);
-        const n=x.count-x.visits.length,b=x.cap*100-x.spent;
-        el('strong',n<0?(-n)+' extra':n+' de '+x.count,s);
-        el('span',title,s);
-        el('small',euro(x.spent/100)+' usados · '+euro(Math.abs(b)/100)+(b<0?' de exceso':' libres'),s);
-        if(n<0||b<0)s.className='warn';
-        if(x.count){
-          const bar=el('progress','',s);bar.max=x.count;bar.value=Math.max(n,0);
-          bar.setAttribute('aria-label',title+' · cupones restantes');
-        }
-        if(n>0&&b>0)el('small','Hasta '+euro(Math.floor(b/n)/100)+' por cupón en promedio',s);
-        if(!x.visits.length)el('small','Sin consumos registrados.',d);
-        for(const v of x.visits)el('div',fmt(v.day)+' · '+v.name+' · '+euro(v.cents/100),d);
-      });
-      el('small','Cupones restantes para todo el grupo. Toca cada categoría para ver los cargos. Un cupón por comercio, tarjeta y día. Incluye pendientes registrados.',box);
-      if(w.start==='2026-12-28')el('small','Plan adicional desde el lunes. La cena de madrugada ya se descontó antes de fijar estos topes.',box);
-      if(date>weeks.at(-1).end)el('small','Plan finalizado el 31 de enero.',box);
-    }
-    select.onchange=draw;draw();
-    el('button','Actualizar cupones',root).onclick=()=>{root.replaceChildren('Actualizando…');refreshCoupons()};
+    showWallet(root,weeks,date,refreshCoupons);
   }catch{
     if(seq!==couponRequest)return;
     root.replaceChildren('No se pudieron consultar los cupones.');
