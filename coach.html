@@ -17,6 +17,15 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 #check{background:#fff;border-radius:16px;padding:14px;margin:12px 0}.row button{margin:0}.row>*{min-width:0}input,select,textarea{min-width:0;max-width:100%}input[type=checkbox]{width:auto;margin-right:8px}#entries fieldset{margin-top:10px;border-color:#acc8bb;background:#f6faf6;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}fieldset label:nth-of-type(3),fieldset label:nth-of-type(4),fieldset button,fieldset small{grid-column:1/-1}
 #note:not(:empty){border-radius:12px;background:#ffedc8;color:#654100;padding:12px;scroll-margin-top:12px}
 #recent div{overflow-wrap:anywhere}#save{background:#07553c;box-shadow:0 2px 8px #132f2222}#login p,small{color:#46655c}
+#coupons{padding:16px;margin:12px 0;background:white;border-radius:20px;overflow-wrap:anywhere}
+#coupons h2{margin:4px 0 12px}#coupons select{width:100%;font-size:16px;margin:4px 0 12px}
+#coupons .balance{background:#104840;color:white;padding:14px;border-radius:14px;font-size:21px;font-weight:700}
+#coupons .over{background:#923d26}
+#coupons details{border-bottom:1px solid #dfe7df;padding:12px 0;margin:0}
+#coupons summary{display:block;cursor:pointer;font-weight:600}
+#coupons strong{float:right}#coupons small{display:block;font-weight:400;margin:4px 0}
+#coupons progress{width:100%;height:10px;accent-color:#11705b}
+#coupons .warn{color:#a53617}
 </style>
 <header><a href="/palette">← PALETTE</a><span id="stamp"></span></header>
 <h1>Presupuesto de hoy</h1>
@@ -28,7 +37,7 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 <details id="fallback"><summary>Ya tengo mi clave personal</summary><form id="auth"><label>Clave personal<input type="password" id="key" required autocomplete="current-password"></label>
 <label><input id="remember" type="checkbox" checked>Recordar este dispositivo</label><button>Entrar</button></form></details></section>
 <datalist id="accounts"><option>Premia</option><option>Amex</option><option>BCP</option><option>N26</option><option>N26 Family</option><option>Efectivo</option></datalist><main hidden id="app">
-<div id="check"><div id="ask">¿Qué has gastado hoy?</div><label for="expenseNote">Escribe o graba una nota en español</label>
+<section id="coupons" aria-live="polite">Consultando cupones…</section><div id="check"><div id="ask">¿Qué has gastado hoy?</div><label for="expenseNote">Escribe o graba una nota en español</label>
 <textarea id="expenseNote" lang="es" rows="2" maxlength="1500" placeholder="Pagué 16,50 euros en Burger King con BCP y 8 en waffles con N26."></textarea>
 <div class="row"><button id="mic" class="alt">● Grabar audio</button><button id="interpret">Interpretar texto</button></div>
 <div id="clip" hidden><audio id="player" controls style="width:100%"></audio><div class="row"><button id="discard" class="alt">Descartar</button><button id="transcribe">Transcribir</button></div></div>
@@ -58,4 +67,4 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 <button id="refresh" class="alt">Actualizar resumen en Drive</button>
 <button id="exit" class="alt">Cerrar y desvincular</button>
 </main>
-<script src="/coach.js?v=details1"></script></html>
+<script src="/coach.js?v=coupons1"></script></html>

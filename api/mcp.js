@@ -8,6 +8,7 @@ const batch=z.object({items:z.array(item).min(1).max(40),confirm:z.boolean().def
 async function action(plan,name,args){
   if(name==='manual')return {manual:plan.manual};
   const date=today();
+  if(name==='coupons')return store.coupons(date);
   if(name==='describe')return require('../lib/coach-reader').describe(args,plan,date);
   if(name==='scan')return require('../lib/coach-reader').extract(args,date);
   let rows=await store.ledger();
