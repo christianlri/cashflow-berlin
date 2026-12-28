@@ -1,0 +1,28 @@
+api/mcp.js
+  h_b75b819e3375c7 11
+coach.html
+  h_b75b819e3375c7 20-28,40,70
+coach.js
+  h_b75b819e3375c7 50,292-348
+index.html
+  h_b75b819e3375c7 169
+lib/coach-store.js
+  h_b75b819e3375c7 50-54
+lib/coupons.js
+  h_b75b819e3375c7 1-51
+palette.html
+  h_b75b819e3375c7 406
+test/coupons.test.js
+  h_b75b819e3375c7 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "7dfff01d7b7305febe1fbd8c6202a498d5598e69",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
