@@ -1,0 +1,18 @@
+coach.html
+  h_b75b819e3375c7 20,55,61,92
+coach.js
+  h_b75b819e3375c7 152,195,243-249,251-255,328-333,344-346,367,415-416,418-433,499,517,630-639,647,649,656,663
+test/manual.test.js
+  h_b75b819e3375c7 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "5090b4e8152567b4a2b654a34eef723d25f448f5",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
