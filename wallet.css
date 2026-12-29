@@ -83,3 +83,15 @@ input,select,textarea{border-color:var(--line)}
 .w-trial:not(:empty){margin:12px 0;font-size:14px}
 .w-trial input{color:var(--ink);font-size:16px}
 #coupons .w-auto{display:block;text-decoration:underline;font-size:13px;margin:auto}
+.together{display:flex;align-items:center;justify-content:space-between;margin:10px 0 16px;gap:8px;flex-wrap:wrap;border-block:1px solid var(--line);padding:6px 0}
+.together:has(details[open]){display:block}
+.together label{display:flex;align-items:center;gap:6px;font-size:13px}
+.together label select{width:auto;margin:0;padding:9px 3px;border:0;background:transparent;color:var(--wine);font-size:16px}
+.together summary{font-size:14px;color:var(--wine);text-decoration:underline}
+.together+#coupons .w-nav{margin:-8px 0 6px;justify-content:space-between;width:100%}
+.ledger-row,.proof{padding:13px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.ledger-row small,.proof small{display:block}
+.proof{padding:12px;background:#edf3e9;margin:12px 0;border:none;border-radius:12px}
+.proof.review{background:#ffefd6}.proof.duplicate{background:#eeeae6}
+.proof p{margin:5px 0}.comparison{font-size:14px;padding:10px;border-left:2px solid #977761;margin-bottom:8px}
+.proof.conflict{background:#ffefd6}

@@ -15,7 +15,7 @@ test('limits, currencies and no false green',()=>{
 });
 test('MCP initialization, auth, quote and settlement',async t=>{
   const store=require('../lib/coach-store'),rows=[];
-  store.auth=async k=>k?plan:null;store.ledger=async()=>rows;
+  store.imported=async()=>[];store.auth=async k=>k?plan:null;store.ledger=async()=>rows;
   store.save=async items=>{for(const r of items){const old=rows.find(x=>x.id===r.id);if(old)Object.assign(old,r);else rows.push(r)}};
   store.sync=async()=>{};
   const handler=require('../api/mcp');
@@ -43,6 +43,15 @@ test('MCP initialization, auth, quote and settlement',async t=>{
   await call('record',false);assert.equal(rows.length,0);
   await call('record',true,'pending');await call('record',true);await call('record',true);
   assert.equal(rows.length,1);assert.equal(rows[0].status,'confirmed');
+  const conflict={...input,merchant:'REWE',payer:'Meli',source:'Apple Pay'};
+  const record=async(x,confirm)=>(await post({action:'record',args:{items:[x],confirm}})).json();
+  await record({...conflict,amount:17},true);
+  const same={...conflict,amount:17,payer:'Christian'};
+  assert.equal((await record(same,false)).checks[0].state,'conflict');
+  assert.ok((await record(same,true)).error);
+  assert.equal(rows.length,2);
+  assert.equal((await (await post({action:'shared'})).json()).rows.length,2);
+  assert.equal((await post({action:'shared'},false)).status,401);
   assert.notEqual(normalize({...input,reference:'12:00'},plan).id,rows[0].id);
 });
 test('trip line items, pending expenses and group total',()=>{

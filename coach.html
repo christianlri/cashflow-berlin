@@ -17,7 +17,7 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 #check{background:#fff;border-radius:16px;padding:14px;margin:12px 0}.row button{margin:0}.row>*{min-width:0}input,select,textarea{min-width:0;max-width:100%}input[type=checkbox]{width:auto;margin-right:8px}#entries fieldset{margin-top:10px;border-color:#acc8bb;background:#f6faf6;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}fieldset label:nth-of-type(3),fieldset label:nth-of-type(4),fieldset button,fieldset small{grid-column:1/-1}
 #note:not(:empty){border-radius:12px;background:#ffedc8;color:#654100;padding:12px;scroll-margin-top:12px}
 #recent div{overflow-wrap:anywhere}#save{background:#07553c;box-shadow:0 2px 8px #132f2222}#login p,small{color:#46655c}
-</style><link rel="stylesheet" href="/wallet.css?v=4">
+</style><link rel="stylesheet" href="/wallet.css?v=5">
 <header><a href="/palette">‹ &nbsp; PALETTE</a><em>Berlin</em><span id="stamp"></span></header>
 <h1>La <i>cartera</i></h1>
 <p id="note" role="status"></p>
@@ -28,6 +28,12 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 <details id="fallback"><summary>Ya tengo mi clave personal</summary><form id="auth"><label>Clave personal<input type="password" id="key" required autocomplete="current-password"></label>
 <label><input id="remember" type="checkbox" checked>Recordar este dispositivo</label><button>Entrar</button></form></details></section>
 <datalist id="accounts"><option>Premia</option><option>Amex</option><option>BCP</option><option>N26</option><option>N26 Family</option><option>Efectivo</option></datalist><main hidden id="app">
+<div class="together">
+<label>Compras de<select id="payer"><option value="">Sin asignar</option><option>Christian</option><option>Meli</option></select></label>
+<details id="shared"><summary>Historial compartido</summary>
+<small>Últimas 60 compras de la cartera. La selección de persona es una etiqueta, no restringe el acceso.</small>
+<div class="row"><select id="filterWho" aria-label="Filtrar por persona"><option value="">Ambos</option><option>Christian</option><option>Meli</option></select><button id="sharedRefresh">Actualizar</button></div>
+<div id="sharedRows"></div></details></div>
 <section id="coupons" aria-live="polite">Consultando cupones…</section><a class="add" href="#check">＋ &nbsp; Registrar gasto</a><div id="check"><div id="ask">¿Qué has gastado hoy?</div><label for="expenseNote">Escribe o graba una nota en español</label>
 <textarea id="expenseNote" lang="es" rows="2" maxlength="1500" placeholder="Ayer gastamos 7 € en Kaufland y 5, 16 y 7 € en REWE con Premia."></textarea>
 <div class="row"><button id="mic" class="alt">● Grabar audio</button><button id="interpret">Interpretar texto</button></div>
@@ -51,11 +57,11 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 <button id="parse">Preparar revisión</button></details>
 <div id="estimate" aria-live="polite"></div><div id="entries"></div>
 <button class="alt" id="new">+ Añadir gasto manual</button>
-<button id="quote">Ver mis cupones antes de guardar</button>
+<button id="quote">Revisar duplicados y cupones</button>
 <div id="preview" aria-live="polite"></div>
-<button hidden id="save">Confirmar y actualizar la cartera</button>
+<button hidden id="save">Guardar solo las compras revisadas</button>
 </section>
 <button id="refresh" class="alt">Actualizar resumen en Drive</button>
 <button id="exit" class="alt">Cerrar y desvincular</button>
 </main>
-<script src="/wallet.js?v=4"></script><script src="/coach.js?v=wallet4"></script></html>
+<script src="/wallet.js?v=5"></script><script src="/coach.js?v=wallet5"></script></html>
