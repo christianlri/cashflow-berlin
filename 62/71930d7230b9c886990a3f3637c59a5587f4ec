@@ -1,0 +1,24 @@
+api/mcp.js
+  h_b75b819e3375c7 15
+coach.html
+  h_b75b819e3375c7 20,37,45,57-61,69,87
+coach.js
+  h_b75b819e3375c7 5,9,24,29,160-162,406-432,434-436,438-441,443-472,474-476,478-522,541
+lib/coach-reader.js
+  h_b75b819e3375c7 41-51,54,56,62
+test/voice.test.js
+  h_b75b819e3375c7 1-23
+wallet.css
+  h_b75b819e3375c7 133-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6271930d7230b9c886990a3f3637c59a5587f4ec",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
