@@ -8,6 +8,7 @@ let step='choose';
 function panel(name){
   if(step==='write'&&name!==step)stopMic();
   step=name;
+  if(name==='scanner')by('scanBuyer').value=family.value;
   by('feedback').textContent='';
   by('voiceInfo').textContent='';
   by('sheetTitle').textContent=name==='confirmation'&&by('preview').querySelector('.purchase')?'Marcadas · '+selectedRows.length+' de '+staged.length:titles[name];
@@ -26,6 +27,8 @@ function closeSheet(){
   if(sheetBusy()){msg('Procesando la solicitud. Espera un momento para cerrar.');return;}
   stopMic();sheet.close();
 }
+by('capture').onclick=()=>openSheet('scanner');
+by('typeNote').onclick=()=>{openSheet('write');by('expenseNote').focus({preventScroll:true})};
 by('options').onclick=()=>openSheet();
 by('closeSheet').onclick=by('finish').onclick=closeSheet;
 sheet.oncancel=e=>{e.preventDefault();closeSheet()};
@@ -85,8 +88,9 @@ function render(r,parent){
   }
 }
 const family=by('payer');
+const greet=()=>{document.querySelector('h1').textContent=family.value?'Hola, '+family.value:'La cartera'};
 try{family.value=localStorage.getItem('walletPerson')||''}catch{}
-family.onchange=()=>{try{localStorage.setItem('walletPerson',family.value)}catch{}};
+family.onchange=()=>{greet();try{localStorage.setItem('walletPerson',family.value)}catch{}};
 function describeCharge(x){
   const money=Number.isFinite(Number(x.amount))?Number(x.amount).toFixed(2).replace('.',',')+' '+x.currency:'';
   return [x.date,x.reference&&/^\d\d:\d\d$/.test(x.reference)?x.reference:'',x.merchant,money,x.account,x.payer||'Sin asignar',x.source].filter(Boolean).join(' · ');
@@ -128,12 +132,17 @@ function compare(r,restore){
   const none=el('button','Desmarcar todo',bar);
   el('small','Solo se guardará lo marcado. Marca una coincidencia únicamente si es otra compra.',main);
   const names={new:'Nueva',review:'Posible repetida',duplicate:'Ya incluida',conflict:'Coincide con otra persona',settle:'Actualizar estado'};
+  const known=el('details','',main);
+  const knownCount=r.checks.filter(c=>c.state==='duplicate').length;
+  known.hidden=!knownCount;
+  el('summary','Ya registradas · '+knownCount,known);
   const boxes=r.checks.map((c,index)=>{
-    const x=r.items[index],wrap=el('div','',main);
+    const x=r.items[index],wrap=el('div','',c.state==='duplicate'?known:main);
     wrap.className='purchase';
     const label=el('label','',wrap);
     const check=el('input','',label);check.type='checkbox';
     check.checked=restore?restore.some(v=>v.index===index&&v.token===c.token&&v.state===c.state):marked(c);
+    if(check.checked&&c.state==='duplicate')known.open=true;
     const item=el('span','',label);
     el('strong',x.merchant,item);
     el('small',[x.date.slice(8)+'/'+x.date.slice(5,7),x.account,x.payer].filter(Boolean).join(' · '),item);
@@ -148,6 +157,7 @@ function compare(r,restore){
     check.onchange=update;
     return check;
   });
+  main.append(known);
   const result=el('div','',main);
   const clear=el('button','Descartar esta lista',main);
   clear.className='alt';
@@ -175,10 +185,10 @@ function compare(r,restore){
   update();
 }
 async function load(){
-  data=await call('budget');by('login').hidden=true;by('app').hidden=false;
+  data=await call('budget');greet();by('login').hidden=true;by('app').hidden=false;
   const service=data.voiceProvider||'Gemini';
-  by('holdHint').textContent='Toca para escribir · Al soltar, '+service+' transcribe el audio.';
-  by('provider').textContent='Español e inglés · Hasta 45 s. Al soltar, '+service+' transcribe el audio.';
+  by('holdHint').textContent='Mantén pulsado para hablar · '+service+' transcribe al soltar.';
+  by('provider').textContent='Español e inglés · Hasta 45 s. Al soltar, '+service+' transcribe al soltar.';
   render(data.today,by('report'));
   refreshCoupons();refreshShared();
   by('stamp').textContent=data.today.date.split('-').reverse().join('/');
@@ -218,7 +228,7 @@ function impact(parent,items,verified=false){
       el('p','Disponible '+euro(a.left/100)+' → '+euro(b.left/100),box);
       for(const g of b.groups){
         if(a.groups[g.i].available===g.available&&w.items[g.i].spent===simulated.items[g.i].spent)continue;
-        el('p',labels[g.i]+' · '+euro(g.available/100),box);
+        el('p',labels[g.i]+' · '+euro(a.groups[g.i].available/100)+' → '+euro(g.available/100),box);
         if(g.values.length)el('small','Cupones sugeridos · '+g.values.map(v=>euro(v/100)).join(' + '),box);
       }
     }
@@ -361,7 +371,7 @@ async function imageData(file){
   }finally{URL.revokeObjectURL(url)}
 }
 run('ocr',async()=>{
-  const buyer=family.value,selectedAccount=by('account').value;
+  const buyer=by('scanBuyer').value,selectedAccount=by('account').value;
   const files=Array.from(by('file').files);if(sheet.open)by('inside').scrollTop=0;
   if(!files.length||files.length>10)throw Error('Selecciona de 1 a 10 capturas.');
   let count=0,errors=0;
@@ -437,7 +447,7 @@ by('save').onclick=async()=>{
     if(!r.saved||r.changes!==selectedRows.length)throw Error('No se pudo comprobar el resultado. Revisa la selección.');
     invalidate();saveDraft();by('entries').replaceChildren();
     panel('receipt');
-    by('receiptText').textContent='Guardadas en ambas tablas · '+r.changes+' · Omitidas · '+r.ignored+(r.synced?'':' · Queda pendiente actualizar Drive.');
+    by('receiptText').textContent=r.changes+(r.changes===1?' compra guardada':' compras guardadas')+' · '+r.ignored+' omitidas'+(r.synced?'':' · Queda pendiente actualizar Drive.');
     try{await load()}catch{msg('Guardado. Actualiza la cartera para ver el saldo.')}
   }catch(err){
     msg(err.message==='Failed to fetch'||err instanceof SyntaxError?'Conexión interrumpida. Verifica el historial antes de reintentar.':err.message);
@@ -456,7 +466,7 @@ const editor=by('expenseNote');
 function setVoiceStatus(text=''){
   for(const button of voiceButtons){
     button.classList.toggle('onAir',!!text);
-    button.querySelector('span').textContent=text||'Mantén para hablar';
+    button.querySelector('span').textContent=text||(button.id==='mic'?'Mantén para hablar':'Hablar');
   }
 }
 function stopMic(cancel=true){
@@ -624,5 +634,5 @@ async function refreshCoupons(){
   }
 }
 document.addEventListener('visibilitychange',()=>{
-  if(!sheet.open&&!document.hidden&&!by('app').hidden){refreshCoupons();refreshShared()}
+  if(!sheet.open&&!document.hidden&&!by('app').hidden){load().catch(()=>msg('No se pudo actualizar. Comprueba tu conexión.'))}
 });

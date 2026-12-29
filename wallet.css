@@ -155,3 +155,23 @@ html:has(#composer[open]),body:has(#composer[open]){overflow:hidden;overscroll-b
 .purchase details p{font-size:13px;margin:4px 10px 8px;overflow-wrap:anywhere}
 #inside #confirmation #save{position:sticky;bottom:0;min-height:50px;box-shadow:0 0 0 6px var(--paper);opacity:1}
 #inside #confirmation #save:disabled{background:#645953}
+/* Shared weekly wallet */
+#options{width:auto;margin:0;font-weight:500;font-size:14px;background:none;padding:10px 0}
+#voiceBar{position:fixed;left:50%;transform:translateX(-50%);width:min(100%,570px);padding:10px 14px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#voiceBar>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#voiceBar button{display:flex;align-items:center;justify-content:center;min-height:50px;font-size:14px;gap:6px;padding:6px;overflow-wrap:anywhere}
+#voiceBar button:not(#capture):not(.onAir){background:#eee5d8;color:var(--wine)}
+#voiceBar svg{fill:none;stroke:currentColor;stroke-width:1.6;width:20px;flex:none}
+#voiceBar .onAir svg{display:none}
+#app{padding-bottom:calc(65px + env(safe-area-inset-bottom))}
+#app>details>summary,.w-expand summary,#preview>details>summary{cursor:pointer;padding:12px 0;font-size:15px}
+#app>details{border-top:1px solid var(--line)}
+#coupons .w-expand{color:inherit;background:transparent;margin:0;padding:0;border:none}
+#coupons .w-expand summary{color:inherit}
+#coupons .w-pass{padding-bottom:10px}
+#coupons .w-figures:has(div:only-child){display:flex;justify-content:center;padding:10px}
+#coupons .w-figures div:only-child{display:flex;align-items:center;gap:10px}
+#coupons .w-figures div:only-child strong{font-size:18px}
+.w-caption{letter-spacing:1px;background:#f8edd6df;padding:4px;border-radius:4px}
+@media(max-width:365px){#voiceBar button{flex-direction:column;gap:2px}.w-head{font-size:19px}}
+@media(prefers-reduced-motion:no-preference){#receipt:not([hidden]){animation:appear .24s ease-out}@keyframes appear{from{opacity:0;transform:translateY(4px)}}}

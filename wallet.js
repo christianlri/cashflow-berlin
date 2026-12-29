@@ -75,7 +75,7 @@ function showWallet(root,weeks,date,reload){
   }
   select.value=previous||current.start;
   const refresh=button(nav,'w-refresh','↻',reload);
-  refresh.setAttribute('aria-label','Actualizar desde BigQuery');
+  refresh.setAttribute('aria-label','Actualizar saldo');
   const body=node(root,'div','');
   let classic=false;
   function draw(){
@@ -86,9 +86,9 @@ function showWallet(root,weeks,date,reload){
     const {passes,open,left,cap,spent,closed,reserve,extra}=allocateWeek(w,date,swaps);
     body.replaceChildren();
     const hero=node(body,'div','w-hero');
-    node(hero,'div','w-caption',left<0?'Exceso':closed?'Ahorro al cierre':future?'Previsión':'Disponible');
+    node(hero,'div','w-caption',left<0?'Exceso':closed?'Ahorro al cierre':future?'Previsión':'Disponible · para ambos');
     node(hero,'div','w-total'+(left%100?' long':''),money(Math.abs(left)));
-    node(hero,'div','w-spent',money(spent)+' de '+money(cap)+' usados');
+    node(hero,'div','w-spent',money(spent)+' de '+money(cap)+' usados en alimentación');
     const bar=node(hero,'progress','');bar.max=cap;bar.value=spent;bar.setAttribute('aria-label','Presupuesto utilizado');
     const prior=weeks.filter(x=>x.end<date).reduce((s,x)=>s+allocateWeek(x,date).left,0);
     const line=node(body,'div','w-figures');
@@ -103,7 +103,7 @@ function showWallet(root,weeks,date,reload){
     if(!closed)button(body,'w-mode',classic?'Ver reparto flexible':'Ver cupones originales y moverlos ›',()=>{classic=!classic;draw()});
     if(!closed&&!classic){
       const {groups}=amountsFor(w,date);
-      node(body,'h2','','Lo que queda');
+      node(body,'h2','','Tus cupones');
       for(const g of groups){
         const i=g.i, item=w.items[i],n=g.values.length;
         const card=node(body,'div','w-pass w-'+i+(!g.available?' empty':''));
@@ -111,8 +111,11 @@ function showWallet(root,weeks,date,reload){
         node(head,'span','',names[i]);
         node(head,'span','w-amount',money(g.available));
         if(g.available){
-          const grid=node(card,'div','w-grid');
-          const trial=node(card,'div','w-trial');
+          const detail=node(card,'details','w-expand');
+          const unit=[['compra','compras'],['salida','salidas'],['pedido','pedidos']][i];
+          node(detail,'summary','',n+' '+unit[n===1?0:1]+' '+(i===2?'sugerido':'sugerida')+(n===1?'':'s')+' · Ver cupones');
+          const grid=node(detail,'div','w-grid');
+          const trial=node(detail,'div','w-trial');
           for(const value of g.values){
             const ticket=button(grid,'w-ticket',money(value),()=>{
               const active=ticket.getAttribute('aria-expanded')==='true';
@@ -138,12 +141,12 @@ function showWallet(root,weeks,date,reload){
             ticket.setAttribute('aria-expanded','false');
             node(ticket,'span','','Simular ›');
           }
-          const controls=node(card,'div','w-controls');
+          const controls=node(detail,'div','w-controls');
           function adjust(delta){
             const k=key+':counts';
             try{localStorage.setItem(k,JSON.stringify({...prefs(k),[i]:n+delta}))}
             catch{node(card,'small','','No se pudo guardar el reparto.');return}
-            draw();
+            draw();body.querySelector('.w-'+i+' .w-expand').open=true;
           }
           const minus=button(controls,'','−',()=>adjust(-1));
           minus.disabled=n<=1;minus.setAttribute('aria-label','Un cupón menos en '+names[i]);
@@ -151,7 +154,7 @@ function showWallet(root,weeks,date,reload){
           const plus=button(controls,'','+',()=>adjust(1));
           plus.disabled=n>=Math.min(g.available,12);plus.setAttribute('aria-label','Un cupón más en '+names[i]);
           const countKey=key+':counts';
-          if(prefs(countKey)[i])button(card,'w-auto','Restaurar reparto automático',()=>{
+          if(prefs(countKey)[i])button(detail,'w-auto','Restaurar reparto automático',()=>{
             const counts=prefs(countKey);delete counts[i];
             localStorage.setItem(countKey,JSON.stringify(counts));draw();
           });
@@ -164,7 +167,7 @@ function showWallet(root,weeks,date,reload){
           for(const v of item.visits)node(list,'div','',fmt(v.day)+' · '+v.name+' · '+money(v.cents));
         }
       }
-      node(body,'small','w-foot','Usa − y + para repartir el saldo en menos o más compras. El reparto se guarda en este navegador. Al cierre, el sobrante pasa al ahorro.');
+      node(body,'small','w-foot','Cada compra guardada descuenta su importe. Los cupones son sugerencias. Lo que sobre al cierre pasa al ahorro.');
     }else{
     const title=node(body,'h2','',closed?'Colección anterior':'Mis cupones');
     node(title,'span','',closed?'Cerrada':open.length+(open.length===1?' disponible':' disponibles'));
@@ -174,7 +177,7 @@ function showWallet(root,weeks,date,reload){
       const head=node(card,'div','w-head');
       node(head,'span','w-icon',['I','II','III'][i]);
       node(head,'span','',names[i]);
-      node(head,'span','w-count',list.length?(closed?list.filter(p=>p.visit).length+' usados':open.filter(p=>p.group===i).length+' de '+list.length):'Sin cupones');
+      node(head,'span','w-count',list.length?(closed?list.filter(p=>p.visit).length+' usados en alimentación':open.filter(p=>p.group===i).length+' de '+list.length):'Sin cupones');
       const grid=node(card,'div','w-grid');
       const detail=node(card,'div','w-detail');
       for(const p of list){
@@ -206,6 +209,7 @@ function showWallet(root,weeks,date,reload){
       for(const v of extra.filter(x=>x.group===i))node(card,'div','w-extra','Sin cupón · '+v.name+' · '+money(v.cents));
     }
     }
+    if(!classic&&body.querySelector('.w-mode'))body.append(body.querySelector('.w-mode'));
     const rules=node(body,'details','w-rules');
     node(rules,'summary','','Cómo funciona la cartera');
     node(rules,'small','w-foot','Puedes usar los cupones en cualquier orden. El sobrante de cada semana se suma al ahorro acumulado y los excesos lo reducen. La semana siguiente empieza con su propio presupuesto.');
