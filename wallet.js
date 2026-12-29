@@ -100,13 +100,6 @@ function showWallet(root,weeks,date,reload){
     const balance=closed?left:reserve;
     if(classic||closed)figure(balance<0?'Por compensar':closed?'Ahorro al cierre':'Ahorro provisional',balance);
     figure(prior<0?'Exceso acumulado':'Ahorro acumulado',prior);
-    const tools=node(body,'div','w-tools');
-    button(tools,'','＋ Texto',()=>{document.getElementById('expenseNote').focus()});
-    button(tools,'','Audio',()=>{
-      const mic=document.getElementById('mic');mic.scrollIntoView({block:'center'});mic.click();
-    });
-    button(tools,'','Captura',()=>document.getElementById('upload').click());
-    node(body,'small','w-hint','La captura se lee con Gemini al elegirla. Revisa antes de guardar.');
     if(!closed)button(body,'w-mode',classic?'Ver reparto flexible':'Ver cupones originales y moverlos ›',()=>{classic=!classic;draw()});
     if(!closed&&!classic){
       const {groups}=amountsFor(w,date);

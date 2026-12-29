@@ -95,3 +95,38 @@ input,select,textarea{border-color:var(--line)}
 .proof.review{background:#ffefd6}.proof.duplicate{background:#eeeae6}
 .proof p{margin:5px 0}.comparison{font-size:14px;padding:10px;border-left:2px solid #977761;margin-bottom:8px}
 .proof.conflict{background:#ffefd6}
+html:has(#composer[open]),body:has(#composer[open]){overflow:hidden;overscroll-behavior:none}
+#addExpense{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));box-shadow:0 6px 22px #45223330;z-index:2;min-height:50px}
+#composer{padding:0;border:0;background:var(--paper);color:var(--ink);width:min(100%,490px);max-width:100%;border-radius:24px;max-height:88dvh;overflow:hidden;box-shadow:0 20px 70px #31201836}
+#composer[open]{display:flex;flex-direction:column}
+#composer::backdrop{background:#20161270;backdrop-filter:blur(4px)}
+.sheetHead{display:flex;align-items:center;padding:12px 14px;gap:6px;border-bottom:1px solid var(--line);flex:none}
+.sheetHead h2{flex:1;margin:0 0 0 6px;outline:none;font:normal 27px/1.1 var(--book)}
+.sheetHead button{padding:0;width:44px;height:44px;border-radius:50%;margin:0;color:var(--wine);background:#eee8dd;font:26px var(--book)}
+#inside{overflow-y:auto;overscroll-behavior:contain;padding:16px 20px max(20px,env(safe-area-inset-bottom))}
+#inside p:empty{display:none}
+#inside small{display:block;color:#61574d;line-height:1.45}
+#inside [data-step]>button{min-height:48px;margin:10px 0 0}
+#inside #choose button[data-go],#inside #quick{display:flex;align-items:center;gap:14px;background:#fffdf8;color:var(--ink);padding:16px 12px;text-align:left;border:1px solid var(--line);border-radius:15px}
+#inside #choose button[data-go]:first-of-type{margin-top:0}
+#choose svg{flex:none;width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:var(--wine);background:#f5e6e3;border-radius:12px;padding:8px}
+#choose button:nth-child(3) svg{color:#344e39;background:#e4ecdf}
+#choose button:nth-child(4) svg{color:#485879;background:#e6eaf2}
+#choose button:nth-child(5) svg{color:#755227;background:#f2e7d3}
+#choose button span{flex:1}
+#choose small{font-weight:400;font-size:13px;margin-top:3px}
+#choose button:not(#resume):after{content:'›';color:var(--wine);font:24px var(--book)}
+#inside #save{position:static}
+#feedback:not(:empty){background:#eee6d9;padding:12px;border-radius:10px;margin-top:0}
+#composer input,#composer select,#composer textarea{font-size:16px}
+#composer #entries fieldset{min-width:0;margin-inline:0;padding:12px}
+#composer #entries fieldset>label{min-width:0}
+#composer #entries input,#composer #entries select{padding-inline:6px}
+#preview h2{font-size:22px}
+@media(max-width:600px){#composer{margin:auto 0 0;border-radius:23px 23px 0 0;width:100%;max-height:90dvh}#inside{padding-inline:16px}}
+#composer[open]{height:min(540px,90dvh)}
+#inside{flex:1}
+#inside #choose button[data-go=scanner]{margin-top:0}
+#resume:not([hidden]) + button{margin-top:10px!important}
+#composer #feedback:not(:empty){position:sticky;top:0;z-index:1}
+#composer .sheetHead button:disabled{opacity:.5}
