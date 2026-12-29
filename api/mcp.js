@@ -12,7 +12,7 @@ async function action(plan,name,args){
   if(name==='describe')return require('../lib/coach-reader').describe(args,plan,date);
   if(name==='scan')return require('../lib/coach-reader').extract(args,date);
   let rows=await store.ledger();
-  if(name==='budget')return {date,recent:rows.filter(r=>r.date===date),history:await store.history().catch(()=>[]),today:daily(plan,rows,date),limits:plan.months,travel:plan.travel,trip:plan.trip,berlin:plan.berlin||{}};
+  if(name==='budget')return {date,voiceProvider:process.env.OPENAI_API_KEY?'OpenAI':'Gemini',recent:rows.filter(r=>r.date===date),history:await store.history().catch(()=>[]),today:daily(plan,rows,date),limits:plan.months,travel:plan.travel,trip:plan.trip,berlin:plan.berlin||{}};
   if(name==='shared')return {rows:rows.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,60)};
   if(name==='sync'){
     await store.sync(plan,rows);

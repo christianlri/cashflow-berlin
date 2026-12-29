@@ -130,3 +130,15 @@ html:has(#composer[open]),body:has(#composer[open]){overflow:hidden;overscroll-b
 #resume:not([hidden]) + button{margin-top:10px!important}
 #composer #feedback:not(:empty){position:sticky;top:0;z-index:1}
 #composer .sheetHead button:disabled{opacity:.5}
+#voiceBar{position:sticky;bottom:0;z-index:2;background:var(--paper);padding:10px 0 max(9px,env(safe-area-inset-bottom));box-shadow:0 -6px 12px var(--paper)}
+#voiceBar>div{display:flex;gap:8px}
+#voiceBar small{display:block;text-align:center;font-size:12px;margin:6px auto 0}
+#voiceBar button{margin:0;border-radius:28px}
+#options{background:#ece3d5;color:var(--wine);width:52px;flex:none;font-size:22px}
+.holdMic{display:flex;min-height:52px;gap:9px;justify-content:center;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.holdMic svg{width:24px;flex:none;stroke-width:1.75;stroke:currentColor;fill:none;stroke-linecap:round}
+.holdMic.onAir{background:#9e283b}
+#write .row{margin:12px 0}
+#write details{font-size:14px}
+#voiceInfo{margin:8px 0;color:var(--wine);font-weight:550}
+#expenseNote{font-size:17px}

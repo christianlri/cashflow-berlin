@@ -2,11 +2,11 @@
 const by=id=>document.getElementById(id);
 let key='',data,staged;
 const sheet=by('composer');
-const titles={choose:'Registrar gasto',write:'Escribir una nota',speak:'Grabar audio',scanner:'Subir capturas',review:'Tus compras',confirmation:'Revisar y confirmar',receipt:'Gastos guardados'};
+const titles={choose:'Registrar gasto',write:'Tu nota',scanner:'Subir capturas',review:'Tus compras',confirmation:'Revisar y confirmar',receipt:'Gastos guardados'};
 if(location.hash==='#check')history.replaceState(null,'',location.pathname+location.search);
 let step='choose';
 function panel(name){
-  if(step==='speak'&&name!==step)stopMic();
+  if(step==='write'&&name!==step)stopMic();
   step=name;
   by('feedback').textContent='';
   by('voiceInfo').textContent='';
@@ -21,12 +21,12 @@ function openSheet(name='choose'){
   panel(name);
   if(!sheet.open)sheet.showModal();
 }
-function sheetBusy(){return ['ocr','transcribe','quote','save'].some(id=>by(id).disabled)||by('interpret').disabled&&recording?.state!=='recording'}
+function sheetBusy(){return ['ocr','quote','save','interpret'].some(id=>by(id).disabled)}
 function closeSheet(){
   if(sheetBusy()){msg('Procesando la solicitud. Espera un momento para cerrar.');return;}
   stopMic();sheet.close();
 }
-by('addExpense').onclick=()=>openSheet();
+by('options').onclick=()=>openSheet();
 by('closeSheet').onclick=by('finish').onclick=closeSheet;
 sheet.oncancel=e=>{e.preventDefault();closeSheet()};
 sheet.onclick=e=>{if(e.target===sheet){
@@ -157,6 +157,9 @@ function compare(r,items){
 
 async function load(){
   data=await call('budget');by('login').hidden=true;by('app').hidden=false;
+  const service=data.voiceProvider||'Gemini';
+  by('holdHint').textContent='Toca para escribir · Al soltar, '+service+' transcribe el audio.';
+  by('provider').textContent='Español e inglés · Hasta 45 s. Al soltar, '+service+' transcribe el audio.';
   render(data.today,by('report'));
   refreshCoupons();refreshShared();
   by('stamp').textContent=data.today.date.split('-').reverse().join('/');
@@ -399,44 +402,124 @@ run('save',async()=>{
 });
 run('refresh',async()=>{await call('sync');msg('Drive actualizado.');await load()});
 
-// Keep recordings in memory until the user explicitly requests transcription.
 const info=text=>by('voiceInfo').textContent=text;
-let recording,clip,timer;
-function discardClip(){
-  if(clip)URL.revokeObjectURL(by('player').src);
-  by('player').removeAttribute('src');clip=null;by('clip').hidden=true;
+let recording=null, audioVersion=0, failedAudio=null;
+const voiceButtons=[by('addExpense'),by('mic')];
+const editor=by('expenseNote');
+function setVoiceStatus(text=''){
+  for(const button of voiceButtons){
+    button.classList.toggle('onAir',!!text);
+    button.querySelector('span').textContent=text||'Mantén para hablar';
+  }
 }
-by('discard').onclick=()=>{discardClip();info('Audio descartado.')};
-function stopMic(){
-  if(recording?.state==='recording')recording.stop();
-  clearTimeout(timer);
-  recording?.stream.getTracks().forEach(t=>t.stop());
+function stopMic(cancel=true){
+  const job=recording;
+  if(!job)return;
+  recording=null;
+  clearInterval(job.timer);
+  job.cancelled=cancel;
+  if(job.rec?.state==='recording')job.rec.stop();
+  job.stream?.getTracks().forEach(t=>t.stop());
+  setVoiceStatus();
+  if(!cancel&&!job.rec){
+    openSheet('write');
+    info('Cuando hayas permitido el micrófono, vuelve a mantener pulsado hasta ver «Grabando».');
+  }
+  if(!cancel&&job.rec){
+    openSheet('write');
+    voiceBusy(true);
+    info('Transcribiendo…');
+  }
 }
-window.addEventListener('pagehide',stopMic);
-by('mic').onclick=async()=>{
-  if(recording?.state==='recording'){stopMic();return}
-  let stream;
-  by('mic').disabled=true;
+function voiceBusy(busy){
+  for(const b of [by('interpret'),by('mic'),by('retryAudio')])b.disabled=busy;
+  editor.readOnly=busy;
+}
+async function transcribe(blob){
+  const version=++audioVersion;
+  failedAudio=null;by('retryAudio').hidden=true;
+  voiceBusy(true);info('Transcribiendo…');
   try{
-    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error();
-    stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    if(!sheet.open||step!=='speak'){stream.getTracks().forEach(t=>t.stop());return}
-    const rec=new MediaRecorder(stream),chunks=[];
-    recording=rec;
-    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-    rec.onstop=()=>{
-      clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());
-      by('mic').textContent='● Grabar audio';by('interpret').disabled=false;
-      if(!chunks.length){info('No se recibió audio. Usa el dictado del teclado.');return}
-      discardClip();clip=new Blob(chunks,{type:rec.mimeType});
-      by('player').src=URL.createObjectURL(clip);by('clip').hidden=false;
-      if(step==='speak')info('Escucha la grabación antes de enviarla.');
-    };
-    rec.start();discardClip();timer=setTimeout(stopMic,45000);
-    by('mic').textContent='■ Detener';by('interpret').disabled=true;info('Grabando · máximo 45 segundos');
-  }catch{stream?.getTracks().forEach(t=>t.stop());info('No se pudo abrir el micrófono. Escribe o usa el dictado de tu teclado.')}
-  finally{by('mic').disabled=false}
+    if(!blob.size)throw Error();
+    const audio=await wav(blob);
+    if(version!==audioVersion)return;
+    const {transcript}=await call('describe',{audio,provider:data.voiceProvider});
+    if(version!==audioVersion)return;
+    if(!transcript)throw Error();
+    editor.value=[editor.value.trim(),transcript].filter(Boolean).join('\n');
+    info('Revisa los importes y corrige el texto antes de enviar.');
+  }catch{
+    if(version!==audioVersion)return;
+    failedAudio=blob;by('retryAudio').hidden=false;
+    info('No se pudo transcribir. Reintenta o escribe el gasto.');
+  }finally{if(version===audioVersion)voiceBusy(false)}
+}
+by('retryAudio').onclick=()=>{if(failedAudio)transcribe(failedAudio)};
+by('discard').onclick=()=>{
+  stopMic();audioVersion++;failedAudio=null;voiceBusy(false);
+  by('retryAudio').hidden=true;editor.value='';info('Borrador borrado. Vuelve a grabar o escribe.');
 };
+async function startMic(){
+  if(recording||editor.readOnly||by('interpret').disabled)return;
+  const job=recording={chunks:[]};
+  setVoiceStatus('Preparando micrófono…');
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    if(recording!==job){stream.getTracks().forEach(t=>t.stop());return}
+    job.stream=stream;
+    const rec=job.rec=new MediaRecorder(stream);
+    rec.ondataavailable=e=>{if(e.data.size)job.chunks.push(e.data)};
+    rec.onerror=()=>{if(recording===job){stopMic();openSheet('write');info('No se pudo grabar. Vuelve a intentarlo.')}};
+    rec.onstop=()=>{
+      if(recording===job)stopMic();
+      if(job.cancelled||job.version!==audioVersion)return;
+      transcribe(new Blob(job.chunks,{type:rec.mimeType}));
+    };
+    rec.start();
+    job.version=++audioVersion;
+    const started=Date.now();
+    const tick=()=>{
+      const seconds=Math.floor((Date.now()-started)/1000);
+      if(seconds>=45){stopMic(false);return}
+      setVoiceStatus('Grabando · 0:'+String(seconds).padStart(2,'0')+' · Suelta');
+    };
+    tick();job.timer=setInterval(tick,250);
+  }catch{
+    if(recording!==job)return;
+    stopMic();openSheet('write');info('Activa el permiso del micrófono en tu navegador o escribe la nota.');
+  }
+}
+for(const button of voiceButtons){
+  let hold=null,suppress=false;
+  function down(id){
+    if(hold||recording||editor.readOnly)return;
+    suppress=false;
+    hold={id,timer:setTimeout(()=>{suppress=true;startMic()},280)};
+  }
+  function release(id,cancel=false){
+    if(!hold||hold.id!==id)return;
+    clearTimeout(hold.timer);hold=null;
+    if(suppress)stopMic(cancel);
+  }
+  button.oncontextmenu=e=>e.preventDefault();
+  button.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    button.setPointerCapture(e.pointerId);down(e.pointerId);
+  };
+  button.onpointerup=e=>release(e.pointerId);
+  button.onpointercancel=button.onlostpointercapture=e=>release(e.pointerId,true);
+  button.onblur=()=>release('space',true);
+  button.onkeydown=e=>{if(e.key===' '&&!e.repeat){e.preventDefault();down('space')}};
+  button.onkeyup=e=>{if(e.key===' '){e.preventDefault();release('space');if(!suppress)button.click()}};
+  button.onclick=()=>{
+    if(suppress){suppress=false;return}
+    if(!sheet.open)openSheet('write');
+    editor.focus({preventScroll:true});
+  };
+  const cancel=()=>{if(hold)release(hold.id,true)};
+  window.addEventListener('pagehide',cancel);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});
+}
 async function wav(blob){
   const ctx=new AudioContext();
   try{
@@ -453,21 +536,9 @@ async function wav(blob){
     return new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=no;reader.readAsDataURL(new Blob([bytes]))});
   }finally{await ctx.close()}
 }
-by('transcribe').onclick=async()=>{
-  for(const id of ['mic','discard','transcribe','interpret'])by(id).disabled=true;
-  try{
-    info('Transcribiendo…');
-    const {transcript}=await call('describe',{audio:await wav(clip)});
-    if(!transcript)throw Error();
-    by('expenseNote').value=[by('expenseNote').value,transcript].filter(Boolean).join('\n');
-    discardClip();info('Preparando la vista previa…');
-    by('interpret').disabled=false;await by('interpret').onclick();
-    if(step==='speak'){const notice=by('voiceInfo').textContent;panel('write');info(notice)}
-  }catch{info('No se pudo transcribir. Intenta de nuevo o usa el dictado del teclado.')}
-  finally{for(const id of ['mic','discard','transcribe','interpret'])by(id).disabled=false}
-};
 by('interpret').onclick=async()=>{
   const text=by('expenseNote').value.trim();
+  if(text.length>1500){info('Acorta la nota a 1500 caracteres.');return}
   if(!text){by('expenseNote').focus();info('Escribe el comercio y el importe.');return}
   by('interpret').disabled=true;by('mic').disabled=true;
   try{
