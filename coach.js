@@ -57,8 +57,68 @@ async function load(){
   if(!rows.length)el('p','Sin compras registradas hoy.',by('recent'));
   msg('');
 }
+let snapshot;
+function impact(parent,items,verified=false){
+  if(!snapshot||!items.length)return;
+  const labels=['Supermercado','Restaurantes','Delivery'];
+  for(const w of snapshot.weeks){
+    const rows=items.filter(x=>x.date>=w.start&&x.date<=w.end);
+    if(!rows.length)continue;
+    const simulated=JSON.parse(JSON.stringify(w));
+    let skipped=0,total=0;
+    for(const x of rows){
+      const amount=x.eur??(x.currency==='EUR'?Number(x.amount):0);
+      if(!Number.isFinite(amount)||amount<=0){skipped++;continue}
+      const i=labels.indexOf(x.category);
+      const group=i>=0?i:['Berlín','Other','Food'].includes(x.category)?
+        /supermercado|rewe|kaufland|lidl|aldi/i.test(x.expenseDetail+' '+x.merchant)?0:
+        /delivery|uber eats|wolt/i.test(x.expenseDetail+' '+x.merchant)?2:
+        /restaurantes|comida rápida|cafeterías|kfc|mostro|five guys/i.test(x.expenseDetail+' '+x.merchant)?1:-1:-1;
+      if(group<0){skipped++;continue}
+      const cents=Math.round(amount*100);
+      simulated.items[group].spent+=cents;
+      total+=cents;
+    }
+    const a=amountsFor(w,snapshot.date),b=amountsFor(simulated,snapshot.date);
+    const box=el('div','',parent);if(verified)box.className='changes';
+    el('strong',(verified?'Vista previa':'Estimación sin guardar')+' · '+w.start.slice(8)+'–'+w.end.slice(8)+'/'+w.end.slice(5,7),box);
+    if(total){
+      el('p','Disponible '+euro(a.left/100)+' → '+euro(b.left/100),box);
+      for(const g of b.groups){
+        if(a.groups[g.i].available===g.available&&w.items[g.i].spent===simulated.items[g.i].spent)continue;
+        el('p',labels[g.i]+' · '+euro(g.available/100),box);
+        if(g.values.length)el('small','Cupones sugeridos · '+g.values.map(v=>euro(v/100)).join(' + '),box);
+      }
+    }
+    if(skipped)el('small',skipped+' sin incluir por moneda, categoría o importe. Revisa antes de confirmar.',box);
+    if(!verified)el('small','Supone que los cargos son nuevos. Comprueba tarjeta, fecha y posibles repeticiones.',box);
+  }
+}
+function draftRows(){
+  return Array.from(by('entries').children,box=>Object.fromEntries(Array.from(box.elements).filter(n=>n.name).map(n=>[n.name,n.value])));
+}
+function estimate(){
+  const target=by('estimate');
+  target.replaceChildren();
+  const rows=draftRows();
+  impact(target,rows);
+  if(rows.length>1&&rows.some(x=>!x.account.trim())){
+    const wrap=el('label','Completar tarjetas vacías',target);
+    const pick=el('select','',wrap);
+    for(const name of ['Seleccionar…','Premia','Amex','N26','N26 Family','BCP','Efectivo'])pick.add(new Option(name,name));
+    pick.onchange=()=>{
+      if(!pick.selectedIndex)return;
+      for(const row of by('entries').children)if(!row.elements.account.value.trim())row.elements.account.value=pick.value;
+      invalidate();
+    };
+  }
+}
+function reviewDraft(){
+  estimate();
+  (by('estimate').firstChild||by('entries')).scrollIntoView({block:'start'});
+}
 let revision=0;
-function invalidate(){revision++;staged=null;by('save').hidden=true;by('preview').replaceChildren()}
+function invalidate(){queueMicrotask(estimate);revision++;staged=null;by('save').hidden=true;by('preview').replaceChildren()}
 function pathFor(r){
   return [r.trip||data.travel?.[r.date]?'Viaje':'',r.city,r.expenseGroup,r.expenseDetail].filter(Boolean).join(' → ');
 }
@@ -109,7 +169,12 @@ function entry(x={}){
   field('reference','Hora o referencia estable para distinguir cargos iguales',x.reference);
   const status=field('status','Estado',x.status||'confirmed',['confirmed','pending']);
   status.options[0].text='Confirmado';status.options[1].text='En proceso';
-  const remove=el('button','Quitar',box);remove.className='alt';remove.onclick=()=>{box.remove();invalidate()};
+  const more=el('details','',box);
+  el('summary','Fecha, categoría y detalles',more);
+  for(const f of [dateField,category,city,group,detail,box.elements.reference,status])more.append(f.parentElement);
+  more.append(hint);
+  if(!category.value||!dateField.value)more.open=true;
+  const remove=el('button','Quitar esta compra',box);remove.className='alt';remove.onclick=()=>{box.remove();invalidate()};
   box.oninput=invalidate;box.onchange=invalidate;
   return box;
 }
@@ -132,7 +197,8 @@ run('copyDevice',async()=>{await navigator.clipboard.writeText('Vincula mi naveg
 run('checkDevice',async()=>load());
 run('exit',async()=>{await call('logout');location.reload()});
 by('new').onclick=by('quick').onclick=()=>begin();
-by('upload').onclick=()=>{by('scanner').open=true;by('scanner').scrollIntoView();by('file').click()};
+by('file').onchange=()=>{if(by('file').files.length)by('ocr').click()};
+by('upload').onclick=()=>{by('scanner').open=true;by('file').click()};
 msg('Consultando tu presupuesto…');
 load().catch(()=>{by('login').hidden=false;msg('')});
 run('copy',async()=>{
@@ -159,7 +225,7 @@ async function imageData(file){
   }finally{URL.revokeObjectURL(url)}
 }
 run('ocr',async()=>{
-  const files=Array.from(by('file').files);
+  const files=Array.from(by('file').files);by('note').scrollIntoView();
   if(!files.length||files.length>10)throw Error('Selecciona de 1 a 10 capturas.');
   let count=0,errors=0;
   for(const [i,file] of files.entries()){
@@ -170,16 +236,22 @@ run('ocr',async()=>{
     }catch{errors++}
   }
   msg(count+' gastos propuestos. '+(errors?errors+' imágenes sin procesar. ':'')+'Revisa cada fila. No se guardó nada.');
-  by('file').value='';by('note').scrollIntoView();
+  by('file').value='';if(count)reviewDraft();else by('note').scrollIntoView();
 });
 run('quote',async()=>{
   const items=Array.from(by('entries').children,box=>{const x=Object.fromEntries(Array.from(box.elements).filter(n=>n.name).map(n=>[n.name,n.value]));x.amount=Number(x.amount);return x});
   for(const x of items){
     x.account=x.account.trim();x.merchant=x.merchant.trim();
-    if(!x.account||!x.date||!x.category||!x.merchant||!(x.amount>0))throw Error('Completa fecha, cuenta, comercio, importe y partida de cada gasto.');
+    if(!x.account||!x.date||!x.category||!x.merchant||!(x.amount>0)){
+      const box=by('entries').children[items.indexOf(x)];
+      box.querySelector('details').open=true;
+      msg('Completa los campos de la compra '+(items.indexOf(x)+1)+'.');
+      box.scrollIntoView({block:'center'});return;
+    }
   }
   if(!items.length)throw Error('Añade al menos un gasto');
   const version=revision;const r=await call(items.some(i=>i.date>data.today.date)?'quote':'record',{items,confirm:false});if(revision!==version)return;invalidate();
+  impact(by('preview'),(r.items||[]).filter(row=>!r.newIds||r.newIds.includes(row.id)),true);
   for(const [i,row] of (r.items||[]).entries()){
     const fields=by('entries').children[i].elements;
     for(const k of ['city','expenseGroup','expenseDetail'])fields[k].value=row[k]||'';
@@ -260,7 +332,8 @@ by('transcribe').onclick=async()=>{
     const {transcript}=await call('describe',{audio:await wav(clip)});
     if(!transcript)throw Error();
     by('expenseNote').value=[by('expenseNote').value,transcript].filter(Boolean).join('\n');
-    discardClip();info('Corrige el texto si hace falta y pulsa Interpretar texto.');
+    discardClip();info('Preparando la vista previa…');
+    by('interpret').disabled=false;await by('interpret').onclick();
   }catch{info('No se pudo transcribir. Intenta de nuevo o usa el dictado del teclado.')}
   finally{for(const id of ['mic','discard','transcribe','interpret'])by(id).disabled=false}
 };
@@ -285,7 +358,7 @@ by('interpret').onclick=async()=>{
         const estimate=el('small','Si es un gasto nuevo, '+(left<0?'superarías el tope en ':'quedarían ')+euro(Math.abs(left))+' hoy.',box);box.addEventListener('input',()=>estimate.remove(),{once:true});
       }
     }
-    boxes[0].scrollIntoView({block:'start'});
+    reviewDraft();
   }catch(e){info(e.message)}
   finally{by('interpret').disabled=false;by('mic').disabled=false}
 };
@@ -296,10 +369,10 @@ async function refreshCoupons(){
   try{
     const {weeks,date}=await call('coupons');
     if(seq!==couponRequest)return;
-    showWallet(root,weeks,date,refreshCoupons);
+    snapshot={weeks,date};estimate();showWallet(root,weeks,date,refreshCoupons);
   }catch{
     if(seq!==couponRequest)return;
-    root.replaceChildren('No se pudieron consultar los cupones.');
+    snapshot=null;estimate();root.replaceChildren('No se pudieron consultar los cupones.');
     el('button','Reintentar',root).onclick=refreshCoupons;
   }
 }

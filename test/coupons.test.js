@@ -38,3 +38,23 @@ test('Intercambio y exceso no crean saldo',()=>{
  assert.equal(result.reserve,-400);
  assert.equal(result.left,9300);
 });
+test('Cuatro cargos pequeños dejan el mismo saldo aunque cambie la tarjeta',()=>{
+ const day='2026-12-28';
+ const rows=[7,5,16,7].map((n,i)=>({...row,day,commerce:i?'REWE':'Kaufland',card:i<2?'Amex':'Premia',eur:-n}));
+ const {flexible}=require('../wallet');
+ const w=coupons(rows,day)[0];
+ assert.equal(flexible(w,day).left,9700);
+ assert.deepEqual(flexible(w,day).groups[0].values,[2950,2950]);
+ assert.deepEqual(flexible(w,day,{},[3]).groups[0].values,[1967,1967,1966]);
+ assert.equal(flexible(w,day).groups[1].available,3800);
+});
+test('El exceso en delivery descuenta del total sin crear dinero',()=>{
+ const day='2026-12-28';
+ const w=coupons([{...row,day,category:'Delivery',eur:-20.01}],day)[0];
+ const a=require('../wallet').flexible(w,day);
+ assert.equal(a.groups.flatMap(g=>g.values).reduce((a,b)=>a+b),11199);
+});
+test('Reconocer comercios de Berlín en el dictado',()=>{
+ const {fixStores}=require('../lib/coach-reader');
+ assert.equal(fixStores('Coflan, Rebe, Reve, Rebecca'),'Kaufland, REWE, REWE, Rebecca');
+});

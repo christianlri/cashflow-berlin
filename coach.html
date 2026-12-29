@@ -17,7 +17,7 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 #check{background:#fff;border-radius:16px;padding:14px;margin:12px 0}.row button{margin:0}.row>*{min-width:0}input,select,textarea{min-width:0;max-width:100%}input[type=checkbox]{width:auto;margin-right:8px}#entries fieldset{margin-top:10px;border-color:#acc8bb;background:#f6faf6;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}fieldset label:nth-of-type(3),fieldset label:nth-of-type(4),fieldset button,fieldset small{grid-column:1/-1}
 #note:not(:empty){border-radius:12px;background:#ffedc8;color:#654100;padding:12px;scroll-margin-top:12px}
 #recent div{overflow-wrap:anywhere}#save{background:#07553c;box-shadow:0 2px 8px #132f2222}#login p,small{color:#46655c}
-</style><link rel="stylesheet" href="/wallet.css?v=3">
+</style><link rel="stylesheet" href="/wallet.css?v=4">
 <header><a href="/palette">‹ &nbsp; PALETTE</a><em>Berlin</em><span id="stamp"></span></header>
 <h1>La <i>cartera</i></h1>
 <p id="note" role="status"></p>
@@ -29,33 +29,33 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 <label><input id="remember" type="checkbox" checked>Recordar este dispositivo</label><button>Entrar</button></form></details></section>
 <datalist id="accounts"><option>Premia</option><option>Amex</option><option>BCP</option><option>N26</option><option>N26 Family</option><option>Efectivo</option></datalist><main hidden id="app">
 <section id="coupons" aria-live="polite">Consultando cupones…</section><a class="add" href="#check">＋ &nbsp; Registrar gasto</a><div id="check"><div id="ask">¿Qué has gastado hoy?</div><label for="expenseNote">Escribe o graba una nota en español</label>
-<textarea id="expenseNote" lang="es" rows="2" maxlength="1500" placeholder="Pagué 16,50 euros en Burger King con BCP y 8 en waffles con N26."></textarea>
+<textarea id="expenseNote" lang="es" rows="2" maxlength="1500" placeholder="Ayer gastamos 7 € en Kaufland y 5, 16 y 7 € en REWE con Premia."></textarea>
 <div class="row"><button id="mic" class="alt">● Grabar audio</button><button id="interpret">Interpretar texto</button></div>
-<div id="clip" hidden><audio id="player" controls style="width:100%"></audio><div class="row"><button id="discard" class="alt">Descartar</button><button id="transcribe">Transcribir</button></div></div>
+<div id="clip" hidden><audio id="player" controls style="width:100%"></audio><div class="row"><button id="discard" class="alt">Descartar</button><button id="transcribe">Transcribir y revisar</button></div></div>
 <p role="status" id="voiceInfo"></p>
 <small>Al pulsar Transcribir o Interpretar se envía el audio o texto a Gemini. Revisa antes de guardar. Evita números de tarjeta.</small>
 <hr style="border:0;border-top:1px solid #d5dfd9;margin:16px 0">
-<div class="row"><button id="quick">+ Anotar gasto</button><button class="alt" id="upload">Leer capturas</button></div></div>
+<div class="row"><button id="quick">+ Anotar gasto</button><button class="alt" id="upload">Leer con Gemini</button></div></div>
 <div id="report"></div>
 <details id="recentBox"><summary id="recentTitle">Compras de hoy</summary><div id="recent"></div></details>
 <section id="review"><h2>Registrar compras</h2>
 <details id="scanner"><summary>Leer una o varias capturas</summary>
 <label>Cuenta de estas capturas<select id="account"><option value="">Detectar en cada imagen</option><option>BCP</option><option>Premia</option><option>Amex</option><option>N26</option><option>N26 Family</option></select></label>
-<label>Capturas o recibos<input type="file" id="file" multiple accept="image/*"></label>
+<label>Al elegir capturas se envían a Gemini para su lectura. Revisa antes de guardar.<input type="file" id="file" multiple accept="image/*"></label>
 <small>Al pulsar Leer se envía la imagen a Gemini. Oculta datos personales y números de tarjeta. Revisa cargos iguales, reembolsos, fechas y moneda antes de guardar.</small>
-<button id="ocr">Leer sin guardar</button></details>
+<button hidden id="ocr">Leer y revisar</button></details>
 <details><summary>Pegar compras desde ChatGPT</summary>
 <p>Primero copia estas instrucciones a tu chat de Moving to Berlin junto con las capturas. Luego pega aquí las líneas que recibas.</p>
 <button id="copy" class="alt">Copiar instrucciones para el chat</button><textarea id="instructions" hidden readonly rows="6"></textarea>
 <label>Una por línea. Fecha | Cuenta | Comercio | Categoría | Importe | Moneda | Referencia opcional<textarea id="paste" rows="4" placeholder="AAAA-MM-DD|Premia|Wolt|Delivery|18.90|EUR|14:20"></textarea></label>
 <button id="parse">Preparar revisión</button></details>
-<div id="entries"></div>
+<div id="estimate" aria-live="polite"></div><div id="entries"></div>
 <button class="alt" id="new">+ Añadir gasto manual</button>
-<button id="quote">Ver impacto sin guardar</button>
+<button id="quote">Ver mis cupones antes de guardar</button>
 <div id="preview" aria-live="polite"></div>
-<button hidden id="save">Guardar en Cashflow y actualizar presupuesto</button>
+<button hidden id="save">Confirmar y actualizar la cartera</button>
 </section>
 <button id="refresh" class="alt">Actualizar resumen en Drive</button>
 <button id="exit" class="alt">Cerrar y desvincular</button>
 </main>
-<script src="/wallet.js?v=3"></script><script src="/coach.js?v=wallet2"></script></html>
+<script src="/wallet.js?v=4"></script><script src="/coach.js?v=wallet4"></script></html>

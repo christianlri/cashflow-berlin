@@ -58,3 +58,28 @@ input,select,textarea{border-color:var(--line)}
 #coupons .w-ticket{-webkit-mask:radial-gradient(circle at left center,transparent 4px,black 4.5px) left/51% 100% no-repeat,radial-gradient(circle at right center,transparent 4px,black 4.5px) right/51% 100% no-repeat}
 @media(min-width:366px) and (max-width:410px){h1{font-size:34px}}
 @media(prefers-reduced-motion:no-preference){.w-detail:not(:empty){animation:unfold .2s ease-out}@keyframes unfold{from{opacity:0;transform:translateY(-5px)}}}
+.w-tools,.w-controls{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#coupons .w-tools button{flex:1;background:var(--wine);color:white;padding:12px 4px;font-size:15px;min-height:46px}
+.w-tools{margin:14px 0 6px}
+.w-hint{display:block;color:#54483f;font-size:13px}
+#coupons .w-mode{text-decoration:underline;padding:10px 0;font-size:14px;color:var(--wine)}
+.w-amount{margin-left:auto}
+.w-grid>span.w-ticket{text-align:center}
+.w-controls{margin-top:10px;font-size:14px}
+#coupons .w-controls button{border:1px solid #fff9;border-radius:50%;width:44px;height:44px;padding:0;font:22px sans-serif}
+.w-figures div:only-child{grid-column:1/-1}
+.w-visits summary{text-decoration:underline}
+.w-visits{font-size:14px}
+#estimate:not(:empty),.changes{background:#e8efdf;border-radius:14px;padding:14px;margin:12px 0}
+#estimate p,.changes p{margin:5px 0}
+#estimate small{display:block}
+#entries fieldset>details{grid-column:1/-1}
+#entries fieldset>details label{display:block}
+#entries fieldset>label{grid-column:auto}
+#entries fieldset>label:nth-of-type(3){grid-column:auto}
+#entries fieldset summary{font-size:14px;text-decoration:underline}
+#estimate select{margin-top:5px}
+#estimate label{display:block;margin-top:8px}
+.w-trial:not(:empty){margin:12px 0;font-size:14px}
+.w-trial input{color:var(--ink);font-size:16px}
+#coupons .w-auto{display:block;text-decoration:underline;font-size:13px;margin:auto}
