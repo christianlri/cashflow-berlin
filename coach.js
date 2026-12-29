@@ -149,6 +149,7 @@ function compare(r,restore){
     const item=el('span','',label);
     el('strong',x.merchant,item);
     el('small',[x.date.slice(8)+'/'+x.date.slice(5,7),x.account,x.payer].filter(Boolean).join(' · '),item);
+    el('small',[x.source,pathFor(x)].filter(Boolean).join(' · '),item);
     const right=el('span','',label);
     el('strong',x.currency==='EUR'?euro(x.amount):x.amount.toFixed(2)+' '+x.currency,right);
     el('small',names[c.state],right);
@@ -191,7 +192,7 @@ async function load(){
   data=await call('budget');greet();by('login').hidden=true;by('app').hidden=false;
   const service=data.voiceProvider||'Gemini';
   by('holdHint').textContent='Mantén pulsado para hablar · '+service+' transcribe al soltar.';
-  by('provider').textContent='Español e inglés · Hasta 45 s. Al soltar, '+service+' transcribe al soltar.';
+  by('provider').textContent='Español e inglés · Hasta 45 s. '+service+' transcribe al soltar.';
   render(data.today,by('report'));
   refreshCoupons();refreshShared();
   by('stamp').textContent=data.today.date.split('-').reverse().join('/');
@@ -239,8 +240,19 @@ function impact(parent,items,verified=false){
     if(!verified)el('small','Supone que los cargos son nuevos. Comprueba tarjeta, fecha y posibles repeticiones.',box);
   }
 }
+// The purchase form uses positive magnitudes. Credits are excluded by the reader.
+function purchaseAmount(value){
+  const raw=String(value??'').trim().replace(',','.');
+  if(!/^[−-]?\s*\d+(?:\.\d{1,2})?$/.test(raw))return NaN;
+  const amount=Number(raw.replace(/^[−-]?\s*/,''));
+  return amount>0&&amount<=100000?amount:NaN;
+}
 function draftRows(){
-  return Array.from(by('entries').children,box=>Object.fromEntries(Array.from(box.elements).filter(n=>n.name).map(n=>[n.name,n.value])));
+  return Array.from(by('entries').children,box=>{
+    const row=Object.fromEntries(Array.from(box.elements).filter(n=>n.name).map(n=>[n.name,n.value]));
+    row.amount=purchaseAmount(row.amount);
+    return row;
+  });
 }
 function estimate(){
   const target=by('estimate');
@@ -313,7 +325,12 @@ function entry(x={}){
   choices();dateField.onchange=()=>{setCity();choices()};
   merchant.oninput=()=>{group.value=detail.value='';x.category='';x.kind='';choices()};
   category.onchange=()=>{hint.textContent='Partida elegida manualmente.'};
-  field('amount','Importe positivo',x.amount,null,'number').step='.01';
+  const amount=field('amount','Importe del gasto',purchaseAmount(x.amount)||x.amount);
+  amount.inputMode='decimal';amount.placeholder='12,77';amount.autocomplete='off';
+  amount.onblur=()=>{
+    const price=purchaseAmount(amount.value);
+    if(price)amount.value=price.toFixed(2).replace('.',',');
+  };
   field('currency','Moneda',x.currency||'EUR',['EUR','PEN','USD']);
   field('reference','Hora o referencia estable para distinguir cargos iguales',x.reference);
   const status=field('status','Estado',x.status||'confirmed',['confirmed','pending']);
@@ -324,7 +341,9 @@ function entry(x={}){
   more.append(hint);
   if(!category.value||!dateField.value)more.open=true;
   const remove=el('button','Quitar esta compra',box);remove.className='alt';remove.onclick=()=>{box.remove();invalidate();if(!by('entries').childElementCount)panel('choose')};
-  box.oninput=box.onchange=()=>{delete box.dataset.separate;invalidate()};
+  box.oninput=box.onchange=e=>{
+    if(e.target.hasAttribute('aria-invalid')){e.target.removeAttribute('aria-invalid');msg('')}
+    delete box.dataset.separate;invalidate()};
   return box;
 }
 function run(id,fn){by(id).onclick=async e=>{e.preventDefault();by(id).disabled=true;
@@ -345,7 +364,7 @@ run('pair',async()=>{
 run('copyDevice',async()=>{await navigator.clipboard.writeText('Vincula mi navegador a Cashflow Berlin. Identificador '+by('fingerprint').textContent);msg('Identificador copiado.')});
 run('checkDevice',async()=>load());
 run('exit',async()=>{sessionStorage.removeItem('pendingPurchases');await call('logout');location.reload()});
-by('new').onclick=by('quick').onclick=()=>begin();
+by('manualNote').onclick=by('new').onclick=by('quick').onclick=()=>begin();
 by('file').onchange=()=>{if(by('file').files.length)by('ocr').click()};
 by('upload').onclick=()=>{by('file').click()};
 msg('Consultando tu presupuesto…');
@@ -393,14 +412,25 @@ run('ocr',async()=>{
   }else if(sheet.open)by('inside').scrollTop=0;
 });
 run('quote',async()=>{
-  const items=Array.from(by('entries').children,box=>{const x=Object.fromEntries(Array.from(box.elements).filter(n=>n.name).map(n=>[n.name,n.value]));x.amount=Number(x.amount);return x});
-  for(const x of items){
+  const items=draftRows();
+  for(const [i,x] of items.entries()){
     x.account=x.account.trim();x.merchant=x.merchant.trim();
-    if(!x.account||!x.date||!x.category||!x.merchant||!(x.amount>0)){
-      const box=by('entries').children[items.indexOf(x)];
-      box.querySelector('details').open=true;
-      msg('Completa los campos de la compra '+(items.indexOf(x)+1)+'.');
-      reveal(box);return;
+    const missing=[
+      ['account',!x.account,'elige una cuenta o tarjeta.'],
+      ['merchant',!x.merchant,'escribe el comercio.'],
+      ['amount',!Number.isFinite(x.amount),'escribe un importe entre 0,01 y 100 000 con hasta dos decimales.'],
+      ['date',!x.date,'elige la fecha.'],
+      ['category',!x.category,'elige la partida del presupuesto o revisa la fecha.']
+    ].find(([,invalid])=>invalid);
+    if(missing){
+      const field=by('entries').children[i].elements[missing[0]];
+      const details=field.closest('details');
+      if(details)details.open=true;
+      msg('Compra '+(i+1)+' · '+missing[2]);
+      field.setAttribute('aria-invalid','true');
+      field.focus({preventScroll:true});
+      field.scrollIntoView({block:'center'});
+      return;
     }
   }
   if(!items.length)throw Error('Añade al menos un gasto');
@@ -466,6 +496,7 @@ const info=text=>by('voiceInfo').textContent=text;
 let recording=null, audioVersion=0, failedAudio=null;
 const voiceButtons=[by('addExpense'),by('mic')];
 const editor=by('expenseNote');
+editor.addEventListener('input',()=>{if(!recording&&!failedAudio)info('')});
 function setVoiceStatus(text=''){
   for(const button of voiceButtons){
     button.classList.toggle('onAir',!!text);
@@ -483,7 +514,7 @@ function stopMic(cancel=true){
   setVoiceStatus();
   if(!cancel&&!job.rec){
     openSheet('write');
-    info('Cuando hayas permitido el micrófono, vuelve a mantener pulsado hasta ver «Grabando».');
+    if(!editor.value.trim())info('Cuando hayas permitido el micrófono, vuelve a mantener pulsado hasta ver «Grabando».');
   }
   if(!cancel&&job.rec){
     openSheet('write');
@@ -596,6 +627,16 @@ async function wav(blob){
     return new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=no;reader.readAsDataURL(new Blob([bytes]))});
   }finally{await ctx.close()}
 }
+// Narrow shortcut for a single explicit purchase. Leave dates, lists and refunds to the reader.
+function simpleNote(text,date){
+  const match=/^(?:(?:acabamos de gastar|acabo de gastar|gast[eé]|gastamos|pagu[eé]|pagamos)\s+en\s+)?(wolt|rewe|kaufland|lidl|aldi|uber eats|deliveroo|lime)\s+(\d+(?:[.,]\d{1,2})?)\s*(?:euros?|eur|€)\s+(?:(?:desde|con)\s+(?:la\s+)?)?(premia|amex|n26|bcp|efectivo)[.!]?$/i.exec(text);
+  if(!match)return null;
+  const amount=purchaseAmount(match[2]);
+  if(!amount)return null;
+  const account=Array.from(by('accounts').options).find(o=>o.value.toLowerCase()===match[3].toLowerCase())?.value;
+  if(!account)return null;
+  return {items:[{date,merchant:match[1],amount,currency:'EUR',account}]};
+}
 by('interpret').onclick=async()=>{
   const text=by('expenseNote').value.trim();
   if(text.length>1500){info('Acorta la nota a 1500 caracteres.');return}
@@ -603,22 +644,23 @@ by('interpret').onclick=async()=>{
   by('interpret').disabled=true;by('mic').disabled=true;
   try{
     info('Interpretando…');
-    const {items}=await call('describe',{text});
+    const {items}=simpleNote(text,data.today.date)||await call('describe',{text});
     if(!items.length){info('No encontré una compra con importe. Añade el comercio y cuánto pagaste.');return}
-    const boxes=items.map(x=>entry(x));
+    const boxes=items.map(x=>entry({...x,source:'Manual'}));
     if(by('expenseNote').value.trim()===text)by('expenseNote').value='';
     const status='Revisa las compras propuestas. Aún no se ha guardado nada.';
     info(status);msg('');
     for(const box of boxes){
       const x=box.elements;
       if(!x.account.value)x.account.placeholder='Falta la cuenta';
-      const price=Number(x.amount.value);
+      const price=purchaseAmount(x.amount.value);
       if(x.currency.value==='EUR'&&x.date.value===data.today.date&&data.today.city&&items.length===1&&!by('entries').children[1]){
         const left=data.today.remaining-price;
         const estimate=el('small','Si es un gasto nuevo, '+(left<0?'superarías el tope en ':'quedarían ')+euro(Math.abs(left))+' hoy.',box);box.addEventListener('input',()=>estimate.remove(),{once:true});
       }
     }
     reviewDraft();
+    if(draftRows().every(x=>x.account.trim()&&x.merchant.trim()&&x.category&&x.date&&x.amount>0))by('quote').click();
   }catch(e){info(e.message)}
   finally{by('interpret').disabled=false;by('mic').disabled=false}
 };
