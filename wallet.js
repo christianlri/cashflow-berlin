@@ -57,11 +57,12 @@ if(typeof module!=='undefined')module.exports={allocateWeek,flexible};
 function showWallet(root,weeks,date,reload){
   const names=['Supermercado','Restaurantes','Delivery'];
   const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('es',{day:'numeric',month:'short'});
-  const money=n=>(n/100).toLocaleString('es-ES',{style:'currency',currency:'EUR',minimumFractionDigits:n%100?2:0});
+  const money=n=>(n/100).toLocaleString('es-ES',{style:'currency',currency:'EUR',minimumFractionDigits:2});
   const node=(parent,tag,cls,label='')=>{const x=document.createElement(tag);x.className=cls;x.textContent=label;parent.append(x);return x};
   function button(parent,cls,label,fn){
     const b=node(parent,'button',cls,label);b.type='button';b.onclick=fn;return b;
   }
+  const extras=document.getElementById('walletExtras');
   const previous=root.dataset.today===date?root.querySelector('select')?.value:null;
   root.dataset.today=date;
   root.replaceChildren();
@@ -73,10 +74,10 @@ function showWallet(root,weeks,date,reload){
     const option=node(select,'option','',fmt(w.start)+' – '+fmt(w.end));
     option.value=w.start;
   }
-  select.value=previous||current.start;
-  const refresh=button(nav,'w-refresh','↻',reload);
+  select.value=weeks.some(w=>w.start===previous)?previous:current.start;
+  const refresh=button(root,'w-refresh','↻',reload);
   refresh.setAttribute('aria-label','Actualizar saldo');
-  const body=node(root,'div','');
+  const body=node(root,'div','wallet-body');root.append(refresh);
   let classic=false;
   function draw(){
     const w=weeks[select.selectedIndex], key='wallet:'+w.start;
@@ -84,12 +85,14 @@ function showWallet(root,weeks,date,reload){
     let swaps={};
     try{swaps=JSON.parse(localStorage.getItem(key))||{}}catch{}
     const {passes,open,left,cap,spent,closed,reserve,extra}=allocateWeek(w,date,swaps);
-    body.replaceChildren();
+    body.replaceChildren();extras.replaceChildren();
     const hero=node(body,'div','w-hero');
-    node(hero,'div','w-caption',left<0?'Exceso':closed?'Ahorro al cierre':future?'Previsión':'Disponible · para ambos');
+    node(hero,'div','w-caption',left<0?'Exceso':closed?'Ahorro al cierre':future?'Previsión':'Disponible para ambos');
     node(hero,'div','w-total'+(left%100?' long':''),money(Math.abs(left)));
     node(hero,'div','w-spent',money(spent)+' de '+money(cap)+' usados en alimentación');
-    const bar=node(hero,'progress','');bar.max=cap;bar.value=spent;bar.setAttribute('aria-label','Presupuesto utilizado');
+    const meter=node(hero,'div','meter');
+    const bar=node(meter,'progress','');
+    node(meter,'span','',cap?Math.round(spent*100/cap)+'%':'—');bar.max=cap;bar.value=spent;bar.setAttribute('aria-label','Presupuesto utilizado');
     const prior=weeks.filter(x=>x.end<date).reduce((s,x)=>s+allocateWeek(x,date).left,0);
     const line=node(body,'div','w-figures');
     function figure(label,value){
@@ -104,16 +107,28 @@ function showWallet(root,weeks,date,reload){
     if(!closed&&!classic){
       const {groups}=amountsFor(w,date);
       node(body,'h2','','Tus cupones');
+      const stack=node(body,'div','stack');
+      const icons=[
+        'M2 4h3l3 12h11l3-9H6M10 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0M20 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+        'M4 3v6a3 3 0 0 0 6 0V3M7 3v18M19 21V3c-3 1-5 5-5 11h5',
+        'M6 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M23 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M3 17h10l5-8M14 5h3l3 12M2 12h9l2 5M3 9h6V4H3Z'
+      ];
       for(const g of groups){
         const i=g.i, item=w.items[i],n=g.values.length;
-        const card=node(body,'div','w-pass w-'+i+(!g.available?' empty':''));
-        const head=node(card,'div','w-head');
-        node(head,'span','',names[i]);
+        const card=node(stack,'details','w-pass w-'+i);
+        card.classList.add('w-expand');
+        const head=node(card,'summary','w-head');
+        const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        icon.setAttribute('viewBox','-1 -1 26 26');icon.setAttribute('aria-hidden','true');
+        const path=document.createElementNS(icon.namespaceURI,'path');
+        path.setAttribute('d',icons[i]);icon.append(path);head.append(icon);
+        const title=node(head,'span','category',names[i]);
+        const unit=[['compra','compras'],['salida','salidas'],['pedido','pedidos']][i];
+        node(title,'small','',n?n+' '+unit[n===1?0:1]+' '+(i===2?'sugerido':'sugerida')+(n===1?'':'s'):'Sin saldo');
         node(head,'span','w-amount',money(g.available));
+        const detail=node(card,'div','pass-content');
+        if(!g.available)node(detail,'div','','Presupuesto · '+money(g.cap)+' / Usado · '+money(item.spent));
         if(g.available){
-          const detail=node(card,'details','w-expand');
-          const unit=[['compra','compras'],['salida','salidas'],['pedido','pedidos']][i];
-          node(detail,'summary','',n+' '+unit[n===1?0:1]+' '+(i===2?'sugerido':'sugerida')+(n===1?'':'s')+' · Ver cupones');
           const grid=node(detail,'div','w-grid');
           const trial=node(detail,'div','w-trial');
           for(const value of g.values){
@@ -146,7 +161,7 @@ function showWallet(root,weeks,date,reload){
             const k=key+':counts';
             try{localStorage.setItem(k,JSON.stringify({...prefs(k),[i]:n+delta}))}
             catch{node(card,'small','','No se pudo guardar el reparto.');return}
-            draw();body.querySelector('.w-'+i+' .w-expand').open=true;
+            draw();body.querySelector('.w-'+i).open=true;
           }
           const minus=button(controls,'','−',()=>adjust(-1));
           minus.disabled=n<=1;minus.setAttribute('aria-label','Un cupón menos en '+names[i]);
@@ -159,15 +174,15 @@ function showWallet(root,weeks,date,reload){
             localStorage.setItem(countKey,JSON.stringify(counts));draw();
           });
         }
-        if(g.remaining<0)node(card,'div','w-extra','Exceso de '+money(-g.remaining));
-        if(g.remaining>g.available)node(card,'div','w-extra',money(g.remaining-g.available)+' cubren otras categorías.');
+        if(g.remaining<0)node(detail,'div','w-extra','Exceso de '+money(-g.remaining));
+        if(g.remaining>g.available)node(detail,'div','w-extra',money(g.remaining-g.available)+' cubren otras categorías.');
         if(item.visits.length){
-          const list=node(card,'details','w-visits');
+          const list=node(detail,'details','w-visits');
           node(list,'summary','','Ver gastos · '+money(item.spent));
           for(const v of item.visits)node(list,'div','',fmt(v.day)+' · '+v.name+' · '+money(v.cents));
         }
       }
-      node(body,'small','w-foot','Cada compra guardada descuenta su importe. Los cupones son sugerencias. Lo que sobre al cierre pasa al ahorro.');
+      extras.append(line);node(extras,'small','w-foot','Cada compra guardada descuenta su importe. Los cupones son sugerencias. Lo que sobre al cierre pasa al ahorro.');
     }else{
     const title=node(body,'h2','',closed?'Colección anterior':'Mis cupones');
     node(title,'span','',closed?'Cerrada':open.length+(open.length===1?' disponible':' disponibles'));
@@ -206,11 +221,11 @@ function showWallet(root,weeks,date,reload){
         b.setAttribute('aria-expanded','false');
         node(b,'span','',over?'Exceso':used?'✓ Usado':closed?'Sin usar':future?'Previsto':'Disponible');
       }
-      for(const v of extra.filter(x=>x.group===i))node(card,'div','w-extra','Sin cupón · '+v.name+' · '+money(v.cents));
+      for(const v of extra.filter(x=>x.group===i))node(detail,'div','w-extra','Sin cupón · '+v.name+' · '+money(v.cents));
     }
     }
-    if(!classic&&body.querySelector('.w-mode'))body.append(body.querySelector('.w-mode'));
-    const rules=node(body,'details','w-rules');
+    if(!classic&&body.querySelector('.w-mode'))extras.append(body.querySelector('.w-mode'));
+    const rules=node(extras,'details','w-rules');
     node(rules,'summary','','Cómo funciona la cartera');
     node(rules,'small','w-foot','Puedes usar los cupones en cualquier orden. El sobrante de cada semana se suma al ahorro acumulado y los excesos lo reducen. La semana siguiente empieza con su propio presupuesto.');
     node(rules,'small','w-foot','En el reparto flexible se resta el gasto real, incluidos pendientes. En la vista original se cuenta una visita por comercio, tarjeta, categoría y día. Se usa el cupón más pequeño que cubra la compra o el mayor si ninguno alcanza. El ahorro es presupuesto sin gastar. El cierre se recalcula si llegan cargos atrasados.');

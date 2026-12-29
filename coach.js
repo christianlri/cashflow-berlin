@@ -88,7 +88,10 @@ function render(r,parent){
   }
 }
 const family=by('payer');
-const greet=()=>{document.querySelector('h1').textContent=family.value?'Hola, '+family.value:'La cartera'};
+const greet=()=>{
+  by('identity').hidden=false;
+  by('avatar').textContent=family.value[0]||'Elegir perfil';
+  document.querySelector('h1').textContent=family.value?'Hola, '+family.value:'La cartera'};
 try{family.value=localStorage.getItem('walletPerson')||''}catch{}
 family.onchange=()=>{greet();try{localStorage.setItem('walletPerson',family.value)}catch{}};
 function describeCharge(x){
@@ -102,7 +105,7 @@ function showShared(){
   const rows=recentShared.filter(x=>!who||x.payer===who);
   if(!rows.length)el('p','Sin compras en esta selección.',target);
   for(const x of rows){
-    const row=el('div','',target);row.className='ledger-row';
+    const row=el('div','',target);row.className='ledger-row';row.dataset.avatar=x.payer?.[0]||'–';
     el('strong',x.merchant+' · '+euro(x.eur),row);
     el('small',describeCharge({...x,merchant:''}),row);
     el('small',(x.expenseDetail||x.category||'Por clasificar')+' · '+(x.status==='pending'?'Pendiente':'Confirmada'),row);
@@ -626,10 +629,13 @@ async function refreshCoupons(){
   try{
     const {weeks,date}=await call('coupons');
     if(seq!==couponRequest)return;
+    const before=root.querySelector('.w-total')?.textContent;
     snapshot={weeks,date};estimate();showWallet(root,weeks,date,refreshCoupons);
+    const total=root.querySelector('.w-total');
+    if(before&&total&&before!==total.textContent)total.classList.add('changed');
   }catch{
     if(seq!==couponRequest)return;
-    snapshot=null;estimate();root.replaceChildren('No se pudieron consultar los cupones.');
+    snapshot=null;by('walletExtras').replaceChildren();estimate();root.replaceChildren('No se pudieron consultar los cupones.');
     el('button','Reintentar',root).onclick=refreshCoupons;
   }
 }

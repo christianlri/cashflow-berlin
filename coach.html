@@ -17,9 +17,10 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 #check{background:#fff;border-radius:16px;padding:14px;margin:12px 0}.row button{margin:0}.row>*{min-width:0}input,select,textarea{min-width:0;max-width:100%}input[type=checkbox]{width:auto;margin-right:8px}#entries fieldset{margin-top:10px;border-color:#acc8bb;background:#f6faf6;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}fieldset label:nth-of-type(3),fieldset label:nth-of-type(4),fieldset button,fieldset small{grid-column:1/-1}
 #note:not(:empty){border-radius:12px;background:#ffedc8;color:#654100;padding:12px;scroll-margin-top:12px}
 #recent div{overflow-wrap:anywhere}#save{background:#07553c;box-shadow:0 2px 8px #132f2222}#login p,small{color:#46655c}
-</style><link rel="stylesheet" href="/wallet.css?v=9">
-<header><a href="/palette">‹ &nbsp; PALETTE</a><em>Berlin</em><span id="stamp"></span></header>
-<h1>La <i>cartera</i></h1>
+</style><link rel="stylesheet" href="/wallet.css?v=9"><link rel="stylesheet" href="/seda.css?v=1">
+<header><a href="/palette" aria-label="Cashflow Berlin · Ir a Palette"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2L5 5a3 3 0 0 0-2 3v10a3 3 0 0 0 3 3h13a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H4M21 12h-5a2 2 0 0 0 0 4h5"/></svg>Cashflow Berlin</a>
+<label id="identity" hidden><span id="avatar"></span><select aria-label="Compras de" id="payer"><option value="">Sin asignar</option><option>Christian</option><option>Meli</option></select></label></header>
+<h1>La cartera</h1>
 <p id="note" role="status"></p>
 <section id="login" hidden><h2>Vincula tu dispositivo</h2>
 <p>Autoriza este navegador una vez para abrir tu presupuesto sin escribir la clave durante 90 días. Solo en dispositivos personales.</p>
@@ -28,13 +29,11 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 <details id="fallback"><summary>Ya tengo mi clave personal</summary><form id="auth"><label>Clave personal<input type="password" id="key" required autocomplete="current-password"></label>
 <label><input id="remember" type="checkbox" checked>Recordar este dispositivo</label><button>Entrar</button></form></details></section>
 <datalist id="accounts"><option>Premia</option><option>Amex</option><option>BCP</option><option>N26</option><option>N26 Family</option><option>Efectivo</option></datalist><main hidden id="app">
-<div class="together">
-<label>Compras de<select id="payer"><option value="">Sin asignar</option><option>Christian</option><option>Meli</option></select></label>
-<button id="options">Más opciones</button></div>
 <section id="coupons" aria-live="polite">Consultando cupones…</section><details id="shared"><summary>Historial compartido</summary>
 <small>Últimas 60 compras de la cartera. La selección de persona es una etiqueta, no restringe el acceso.</small>
 <div class="row"><select id="filterWho" aria-label="Filtrar por persona"><option value="">Ambos</option><option>Christian</option><option>Meli</option></select><button id="sharedRefresh">Actualizar</button></div>
 <div id="sharedRows"></div></details>
+<div id="walletExtras"></div>
 <dialog id="composer" aria-labelledby="sheetTitle">
 <div class="sheetHead"><button id="backStep" aria-label="Volver" hidden>‹</button><h2 id="sheetTitle" tabindex="-1" autofocus>Registrar gasto</h2><button id="closeSheet" aria-label="Cerrar">×</button></div>
 <div id="inside">
@@ -80,7 +79,7 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 </div>
 <div id="receipt" data-step hidden><p id="receiptText"></p><button id="finish">Volver a la cartera</button></div>
 </div></dialog>
-<details><summary>Detalle del presupuesto diario</summary><div id="report"></div></details>
+<button id="options">Más opciones de registro</button><details><summary>Detalle del presupuesto diario · <span id="stamp"></span></summary><div id="report"></div></details>
 <details id="recentBox"><summary id="recentTitle">Compras de hoy</summary><div id="recent"></div></details>
 <details><summary>Ajustes y sincronización</summary><button id="refresh" class="alt">Actualizar resumen en Drive</button>
 <button id="exit" class="alt">Cerrar y desvincular</button>
@@ -90,4 +89,4 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 <button id="addExpense" class="holdMic" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Hablar</span></button>
 <button id="typeNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V4h16v3M12 4v16M8 20h8"/></svg>Texto</button>
 </div><small id="holdHint"></small></div></main>
-<script src="/wallet.js?v=7"></script><script src="/coach.js?v=wallet9"></script></html>
+<script src="/wallet.js?v=8"></script><script src="/coach.js?v=wallet10"></script></html>
