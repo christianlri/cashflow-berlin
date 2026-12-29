@@ -142,3 +142,16 @@ html:has(#composer[open]),body:has(#composer[open]){overflow:hidden;overscroll-b
 #write details{font-size:14px}
 #voiceInfo{margin:8px 0;color:var(--wine);font-weight:550}
 #expenseNote{font-size:17px}
+.batchbar{display:flex;gap:8px}
+.batchbar button{font-size:14px;padding:10px 4px;background:#efe8dc;color:var(--wine)}
+.purchase{border-bottom:1px solid var(--line);padding:3px 0}
+.purchase label{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:9px;align-items:center;cursor:pointer;padding:9px 5px}
+.purchase label:has(:checked){background:#e5efdf;border-radius:9px}
+.purchase label span{overflow-wrap:anywhere}
+.purchase label span:last-child{text-align:right;max-width:112px}
+.purchase label small{font-size:12px}
+#composer .purchase input{width:21px;height:21px;margin:0;accent-color:#416047}
+.purchase summary{padding:1px 5px 5px 38px;font-size:12px;text-decoration:underline}
+.purchase details p{font-size:13px;margin:4px 10px 8px;overflow-wrap:anywhere}
+#inside #confirmation #save{position:sticky;bottom:0;min-height:50px;box-shadow:0 0 0 6px var(--paper);opacity:1}
+#inside #confirmation #save:disabled{background:#645953}

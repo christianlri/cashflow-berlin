@@ -1,10 +1,33 @@
 const {McpServer}=require('@modelcontextprotocol/sdk/server/mcp.js');
 const {StreamableHTTPServerTransport}=require('@modelcontextprotocol/sdk/server/streamableHttp.js');
 const {z}=require('zod');
-const {daily,today,normalize,item}=require('../lib/coach');
+const {daily,today,normalize,item,sha}=require('../lib/coach');
 const store=require('../lib/coach-store');
 const session=require('../lib/coach-session');
 const batch=z.object({items:z.array(item).min(1).max(40),confirm:z.boolean().default(false)}).strict();
+const selectionSchema=z.array(z.object({index:z.number().int().min(0).max(39),state:z.string(),token:z.string().length(64)})).min(1).max(40);
+// Recompute the full preview on submit. A changed candidate set invalidates the
+// decision, including a retry after a successful write with a lost response.
+function selectedRows(items,checks,selection,plan,existing){
+  const indices=new Set(),ids=new Set(existing.map(r=>r.id));
+  const result=[];
+  for(const {index,token,state} of selection){
+    const c=checks[index];
+    if(!c||indices.has(index)||c.token!==token||c.state!==state)throw Error('review');
+    indices.add(index);
+    let x=items[index];
+    if((state==='conflict'||state==='duplicate')&&ids.has(x.id)){
+      const reference='extra-'+sha([x.id,token,index].join(':')).slice(0,24);
+      const {id,eur,trip,...input}=x;
+      x=normalize({...input,reference},plan);
+      if(ids.has(x.id))throw Error('review');
+    }
+    if(state!=='settle'&&ids.has(x.id))throw Error('review');
+    ids.add(x.id);
+    result.push({...x,distinctPurchase:['review','conflict','duplicate'].includes(state)});
+  }
+  return result;
+}
 async function action(plan,name,args){
   if(name==='manual')return {manual:plan.manual};
   const date=today();
@@ -19,20 +42,22 @@ async function action(plan,name,args){
     return {synced:true,rows:rows.length};
   }
   if(!['record','quote'].includes(name))throw Error('tool');
-  const input=batch.parse(args);
+  const picking=name==='record'&&args?.confirm===true&&args?.selection!==undefined;
+  const input=picking?batch.extend({selection:selectionSchema}).parse(args):batch.parse(args);
   const items=input.items.map(x=>normalize(x,plan));
   const map=new Map(rows.map(r=>[r.id,r]));
   if(name==='record'&&items.some(x=>x.date>date))throw Error('future');
   const existing=name==='record'?[...rows,...await store.imported(items)]:[];
   const {checks,accepted}=require('../lib/reconcile').review(items,existing);
-  const changes=name==='record'?accepted:items;
-  if(name==='record'&&input.confirm&&checks.some(c=>['review','conflict'].includes(c.state)))throw Error('review');
+  const changes=picking?selectedRows(items,checks,input.selection,plan,existing):name==='record'?accepted:items;
+  if(!picking&&name==='record'&&input.confirm&&checks.some(c=>['review','conflict'].includes(c.state)))throw Error('review');
   const write=name==='record'&&input.confirm;
   let synced=null;
   if(write){
     if(changes.length)await store.save(changes,map.size);
-    rows=await store.ledger();
-    try{await store.sync(plan,rows);synced=true}catch{synced=false}
+    // The transaction already verified both tables. Drive failure must not
+    // turn a committed purchase into a failed save.
+    try{rows=await store.ledger();await store.sync(plan,rows);synced=true}catch{synced=false}
   }else rows=rows.concat(name==='quote'?items:changes.filter(x=>!map.has(x.id)));
   return {saved:write,checks:name==='record'?checks:undefined,newIds:write?undefined:changes.filter(x=>name==='quote'||!map.has(x.id)).map(x=>x.id),changes:write?changes.length:0,synced,items,
     ignored:name==='record'?items.length-changes.length:0,
@@ -66,7 +91,7 @@ module.exports=async function handler(req,res){
     const body=req.body;
     if(body?.action){
       try{return res.status(200).json(await action(plan,body.action,body.args))}
-      catch(e){return res.status(400).json({error:body.action==='describe'?'No se pudo interpretar la nota. Prueba con texto breve, comercio, importe y cuenta.':body.action==='scan'?'No se pudo leer la captura. Revisa la imagen o añade el gasto a mano.':e.message==='review'||/Shared ledger changed|concurrent update/i.test(e.message)?'Hay coincidencias nuevas. Revisa las compras otra vez antes de guardar.':e.message==='duplicate'?'Dos cargos idénticos. Añade la hora en referencia.':'Revisa fecha, categoría, cuenta y moneda. Si persiste, comprueba el registro antes de reintentar.'})}
+      catch(e){return res.status(400).json({error:body.action==='describe'?'No se pudo interpretar la nota. Prueba con texto breve, comercio, importe y cuenta.':body.action==='scan'?'No se pudo leer la captura. Revisa la imagen o añade el gasto a mano.':e.message==='review'||/Shared ledger changed|concurrent update/i.test(e.message)?'Hay coincidencias nuevas. Revisa las compras otra vez antes de guardar.':body.action==='record'&&body.args?.confirm?'No se pudo confirmar el guardado. Conservamos tu selección. Revisa antes de reintentar.':e.message==='duplicate'?'Dos cargos idénticos. Añade la hora en referencia.':'Revisa fecha, categoría, cuenta y moneda. Si persiste, comprueba el registro antes de reintentar.'})}
     }
     const server=new McpServer({name:'cashflow-berlin',version:'1.0.0'});
     for(const [name,description] of Object.entries({

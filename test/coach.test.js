@@ -52,6 +52,26 @@ test('MCP initialization, auth, quote and settlement',async t=>{
   assert.equal(rows.length,2);
   assert.equal((await (await post({action:'shared'})).json()).rows.length,2);
   assert.equal((await post({action:'shared'},false)).status,401);
+  const items=[6.18,1.8].map(amount=>({...input,amount,currency:'EUR',merchant:'BioMarkt'})).concat(Array(6).fill(conflict).map(x=>({...x,amount:17})));
+  const submit=async selection=>(await post({action:'record',args:{items,confirm:!!selection,selection}})).json();
+  const preview=await submit();
+  assert.deepEqual(preview.checks.map(x=>x.state),['new','new',...Array(6).fill('duplicate')]);
+  const checked=preview.checks.map(({state,token},index)=>({state,token,index})).slice(0,2);
+  assert.ok((await submit([checked[0],checked[0]])).error);
+  const old=store.save;
+  store.save=async()=>{throw Error('Query exceeded limit for bytes billed')};
+  assert.ok((await submit(checked)).error);
+  assert.equal(rows.length,2);
+  store.save=old;
+  const result=await submit(checked);
+  assert.equal(result.changes,2);assert.equal(result.ignored,6);
+  assert.ok((await submit(checked)).error);
+  assert.equal(rows.length,4);
+  const second=await submit();
+  const extra={index:2,token:second.checks[2].token,state:second.checks[2].state};
+  assert.equal((await submit([extra])).changes,1);
+  assert.ok((await submit([extra])).error);
+  assert.equal(rows.length,5);
   assert.notEqual(normalize({...input,reference:'12:00'},plan).id,rows[0].id);
 });
 test('trip line items, pending expenses and group total',()=>{

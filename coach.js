@@ -10,7 +10,7 @@ function panel(name){
   step=name;
   by('feedback').textContent='';
   by('voiceInfo').textContent='';
-  by('sheetTitle').textContent=titles[name];
+  by('sheetTitle').textContent=name==='confirmation'&&by('preview').querySelector('.purchase')?'Marcadas · '+selectedRows.length+' de '+staged.length:titles[name];
   by('backStep').hidden=['choose','receipt'].includes(name);
   by('resume').hidden=!by('entries').childElementCount;
   for(const part of sheet.querySelectorAll('[data-step]'))part.hidden=part.id!==name;
@@ -21,7 +21,7 @@ function openSheet(name='choose'){
   panel(name);
   if(!sheet.open)sheet.showModal();
 }
-function sheetBusy(){return ['ocr','quote','save','interpret'].some(id=>by(id).disabled)}
+function sheetBusy(){return ['ocr','quote','interpret'].some(id=>by(id).disabled)||by('save').dataset.busy==='yes'}
 function closeSheet(){
   if(sheetBusy()){msg('Procesando la solicitud. Espera un momento para cerrar.');return;}
   stopMic();sheet.close();
@@ -35,7 +35,7 @@ sheet.onclick=e=>{if(e.target===sheet){
 }};
 for(const btn of sheet.querySelectorAll('[data-go]'))btn.onclick=()=>panel(btn.dataset.go);
 by('backStep').onclick=()=>{if(!sheetBusy())panel(step==='confirmation'?'review':'choose');else msg('Espera a que termine la solicitud.')};
-by('resume').onclick=by('editDraft').onclick=()=>panel('review');
+by('resume').onclick=()=>panel(staged?'confirmation':'review');by('editDraft').onclick=()=>panel('review');
 const msg=s=>{by(sheet.open?'feedback':'note').textContent=s};
 function reveal(box){
   const scroll=by('inside');
@@ -113,48 +113,67 @@ async function refreshShared(){
 by('shared').ontoggle=refreshShared;
 by('sharedRefresh').onclick=refreshShared;
 by('filterWho').onchange=showShared;
-function compare(r,items){
-  const main=by('preview');
-  const counts={new:0,review:0,conflict:0,duplicate:0,settle:0};
-  for(const c of r.checks)counts[c.state]++;
-  el('h2','Revisión en pareja',main);
-  el('p',[counts.new+' nuevas',counts.duplicate+' repetidas',(counts.review+counts.conflict)+' por revisar',counts.settle+' cambios de estado'].join(' · '),main);
-  if(counts.review||counts.conflict)el('small','Resuelve las coincidencias para poder guardar. Omitir solo quita la fila de esta propuesta.',main);
-  r.checks.forEach((c,i)=>{
-    const card=el('div','',main);card.className='proof '+c.state;
-    const label={new:'Nueva',conflict:'Mismo cargo, otra persona. ¿Son dos compras?',review:'¿Es la misma compra?',duplicate:'Ya incluida · se omite',settle:'Pendiente → confirmada'}[c.state];
-    el('strong',(i+1)+' · '+label,card);
-    el('p',describeCharge(items[i]),card);
-    if(c.state==='new'){
-      el('small',pathFor(r.items[i]),card);
-      if(items[i].separate)el('small','Marcada como compra distinta.',card);
-      return;
-    }
-    for(const y of c.matches){
-      const section=el('div','',card);section.className='comparison';
-      el('small',(y.batchRow?'Fila '+y.batchRow:'Registrada')+' · '+y.reason,section);
-      el('div',describeCharge(y),section);
-    }
-    if(c.state==='settle')return;
-    const box=by('entries').children[i];
-    function retry(){
-      invalidate();
-      if(by('entries').children.length){panel('review');by('quote').click();}
-      else{panel('choose');msg('No quedan compras por registrar.');by('inside').scrollTop=0}
-    }
-    if(c.state==='review'||c.state==='conflict')el('button','Es la misma · omitir',card).onclick=()=>{box.remove();retry()};
-    const distinct=el('button',['duplicate','conflict'].includes(c.state)?'Fue otra · distinguir y revisar':'Es otra compra',card);
-    distinct.className='alt';
-    distinct.onclick=()=>{
-      if(['duplicate','conflict'].includes(c.state)){
-        box.elements.reference.value='otra-'+crypto.randomUUID().slice(0,12);
-        delete box.dataset.separate;
-      }else box.dataset.separate=c.token;
-      retry();
-    };
-  });
+let selectedRows=[];
+const marked=c=>c.state==='new';
+function saveDraft(){
+  try{
+    if(staged)sessionStorage.setItem('pendingPurchases',JSON.stringify({items:staged,selectedRows}));
+    else sessionStorage.removeItem('pendingPurchases');
+  }catch{}
 }
-
+function compare(r,restore){
+  const main=by('preview');
+  const bar=el('div','',main);bar.className='batchbar';
+  const reset=el('button','Solo nuevas',bar);
+  const none=el('button','Desmarcar todo',bar);
+  el('small','Solo se guardará lo marcado. Marca una coincidencia únicamente si es otra compra.',main);
+  const names={new:'Nueva',review:'Posible repetida',duplicate:'Ya incluida',conflict:'Coincide con otra persona',settle:'Actualizar estado'};
+  const boxes=r.checks.map((c,index)=>{
+    const x=r.items[index],wrap=el('div','',main);
+    wrap.className='purchase';
+    const label=el('label','',wrap);
+    const check=el('input','',label);check.type='checkbox';
+    check.checked=restore?restore.some(v=>v.index===index&&v.token===c.token&&v.state===c.state):marked(c);
+    const item=el('span','',label);
+    el('strong',x.merchant,item);
+    el('small',[x.date.slice(8)+'/'+x.date.slice(5,7),x.account,x.payer].filter(Boolean).join(' · '),item);
+    const right=el('span','',label);
+    el('strong',x.currency==='EUR'?euro(x.amount):x.amount.toFixed(2)+' '+x.currency,right);
+    el('small',names[c.state],right);
+    if(c.matches.length){
+      const d=el('details','',wrap);
+      el('summary','Comparar',d);
+      for(const y of c.matches)el('p',(y.batchRow?'Fila '+y.batchRow:'Registrada')+' · '+describeCharge(y)+' · '+y.reason,d);
+    }
+    check.onchange=update;
+    return check;
+  });
+  const result=el('div','',main);
+  const clear=el('button','Descartar esta lista',main);
+  clear.className='alt';
+  clear.onclick=()=>{invalidate();by('entries').replaceChildren();panel('choose')};
+  function update(){
+    selectedRows=[];
+    const added=[];
+    boxes.forEach((box,index)=>{
+      if(!box.checked)return;
+      const {token,state}=r.checks[index];
+      selectedRows.push({index,token,state});
+      if(state!=='settle')added.push(r.items[index]);
+    });
+    const sum=added.reduce((n,x)=>n+Math.round(100*x.eur),0);
+    const n=selectedRows.length;
+    by('save').disabled=!n;
+    by('sheetTitle').textContent='Marcadas · '+n+' de '+boxes.length;
+    by('save').textContent=n?'Guardar '+n+(n===1?' compra':' compras')+' · '+euro(sum/100):'Elige qué guardar';
+    result.replaceChildren();
+    impact(result,added,true);
+    saveDraft();
+  }
+  reset.onclick=()=>{boxes.forEach((box,i)=>box.checked=r.checks[i].state==='new');update()};
+  none.onclick=()=>{boxes.forEach(box=>box.checked=false);update()};
+  update();
+}
 async function load(){
   data=await call('budget');by('login').hidden=true;by('app').hidden=false;
   const service=data.voiceProvider||'Gemini';
@@ -168,7 +187,7 @@ async function load(){
   by('recent').replaceChildren();
   for(const r of rows)el('div',r.merchant+(r.expenseDetail?' · '+pathFor(r):'')+' · '+r.account+' · '+euro(r.eur)+(r.status==='pending'?' · Pendiente':''),by('recent')).className='line';
   if(!rows.length)el('p','Sin compras registradas hoy.',by('recent'));
-  msg('');
+  msg('');restoreBatch();
 }
 let snapshot;
 function impact(parent,items,verified=false){
@@ -232,7 +251,7 @@ function reviewDraft(){
   panel('review');
 }
 let revision=0;
-function invalidate(){queueMicrotask(()=>{if(!by('preview').children.length)estimate()});revision++;staged=null;by('save').hidden=true;by('preview').replaceChildren()}
+function invalidate(){queueMicrotask(()=>{if(!by('preview').children.length)estimate()});revision++;if(staged){staged=null;saveDraft()}by('save').hidden=true;by('preview').replaceChildren()}
 function pathFor(r){
   return [r.trip||data.travel?.[r.date]?'Viaje':'',r.city,r.expenseGroup,r.expenseDetail].filter(Boolean).join(' → ');
 }
@@ -312,7 +331,7 @@ run('pair',async()=>{
 });
 run('copyDevice',async()=>{await navigator.clipboard.writeText('Vincula mi navegador a Cashflow Berlin. Identificador '+by('fingerprint').textContent);msg('Identificador copiado.')});
 run('checkDevice',async()=>load());
-run('exit',async()=>{await call('logout');location.reload()});
+run('exit',async()=>{sessionStorage.removeItem('pendingPurchases');await call('logout');location.reload()});
 by('new').onclick=by('quick').onclick=()=>begin();
 by('file').onchange=()=>{if(by('file').files.length)by('ocr').click()};
 by('upload').onclick=()=>{by('file').click()};
@@ -374,14 +393,14 @@ run('quote',async()=>{
   if(!items.length)throw Error('Añade al menos un gasto');
   items.forEach((x,i)=>{const token=by('entries').children[i].dataset.separate;if(token)x.separate=token});
   const version=revision;const r=await call(items.some(i=>i.date>data.today.date)?'quote':'record',{items,confirm:false});if(revision!==version)return;invalidate();
-  if(r.checks){compare(r,items);by('estimate').replaceChildren()}
-  impact(by('preview'),(r.items||[]).filter((row,i)=>!r.checks||r.checks[i].state==='new'),true);
+  if(r.checks)by('estimate').replaceChildren();
+  if(!r.checks)impact(by('preview'),(r.items||[]).filter((row,i)=>!r.checks||r.checks[i].state==='new'),true);
   for(const [i,row] of (r.items||[]).entries()){
     const fields=by('entries').children[i].elements;
     for(const k of ['city','expenseGroup','expenseDetail'])fields[k].value=row[k]||'';
     if(!r.checks)el('p',row.merchant+' · '+pathFor(row),by('preview'));
   }
-  if(r.result.length){
+  if(!r.checks&&r.result.length){
     const summaryBox=el('details','',by('preview'));
     el('summary','Ver presupuesto completo',summaryBox);
     for(const summary of r.result)render(summary,el('div','',summaryBox));
@@ -389,17 +408,45 @@ run('quote',async()=>{
   staged=items.map((item,i)=>{
     const row=r.items?.[i];
     return row?{...item,city:row.city,expenseGroup:row.expenseGroup,expenseDetail:row.expenseDetail}:item;
-  });by('save').hidden=r.checks?.some(c=>['review','conflict'].includes(c.state))||r.ignored===items.length||items.some(i=>i.date>data.today.date);
-  el('p','Vista previa · '+items.length+(items.length===1?' compra.':' compras.')+' Nada guardado.',by('preview'));msg('');panel('confirmation');
+  });
+  by('save').hidden=!r.checks;
+  if(r.checks)compare(r,restoreSelection);
+  restoreSelection=null;
+  msg('');panel('confirmation');
 });
-run('save',async()=>{
-  if(!staged)return;
-  const r=await call('record',{items:staged,confirm:true});invalidate();by('entries').replaceChildren();
-  panel('receipt');
-  by('receiptText').textContent='Cambios registrados · '+r.changes+' · Omitidos · '+r.ignored+(r.synced?'':' · Queda pendiente actualizar Drive.');
-  try{await load()}catch{msg('Guardado. Actualiza la cartera para ver el saldo.')}
-  if(sheet.open)by('inside').scrollTop=0;
-});
+let restoreSelection=null;
+function restoreBatch(){
+  try{
+    const draft=JSON.parse(sessionStorage.getItem('pendingPurchases'));
+    if(!draft?.items?.length||by('entries').childElementCount)return;
+    for(const x of draft.items)entry(x);
+    restoreSelection=draft.selectedRows;
+    openSheet('review');by('quote').click();
+  }catch{}
+}
+by('save').onclick=async()=>{
+  const save=by('save');
+  if(!staged||!selectedRows.length||save.disabled)return;
+  save.disabled=true;save.dataset.busy='yes';
+  by('preview').inert=true;by('editDraft').disabled=true;
+  const caption=save.textContent;
+  save.textContent='Guardando…';
+  msg('Verificando las compras y actualizando la cartera…');by('inside').scrollTop=0;
+  try{
+    const r=await call('record',{items:staged,selection:selectedRows,confirm:true});
+    if(!r.saved||r.changes!==selectedRows.length)throw Error('No se pudo comprobar el resultado. Revisa la selección.');
+    invalidate();saveDraft();by('entries').replaceChildren();
+    panel('receipt');
+    by('receiptText').textContent='Guardadas en ambas tablas · '+r.changes+' · Omitidas · '+r.ignored+(r.synced?'':' · Queda pendiente actualizar Drive.');
+    try{await load()}catch{msg('Guardado. Actualiza la cartera para ver el saldo.')}
+  }catch(err){
+    msg(err.message==='Failed to fetch'||err instanceof SyntaxError?'Conexión interrumpida. Verifica el historial antes de reintentar.':err.message);
+    by('inside').scrollTop=0;
+  }finally{
+    save.textContent=caption;save.disabled=false;save.dataset.busy='';
+    by('preview').inert=false;by('editDraft').disabled=false;
+  }
+};
 run('refresh',async()=>{await call('sync');msg('Drive actualizado.');await load()});
 
 const info=text=>by('voiceInfo').textContent=text;
