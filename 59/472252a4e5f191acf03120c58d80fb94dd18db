@@ -1,0 +1,20 @@
+coach.html
+  h_b75b819e3375c7 20,33-34,37,49,61-62,83,85,87-93
+coach.js
+  h_b75b819e3375c7 11,30-31,91,93,135-138,140,145,160,188,190-191,231,374,450,469,637
+wallet.css
+  h_b75b819e3375c7 158-177
+wallet.js
+  h_b75b819e3375c7 78,89,91,106,114-118,144,149,157,170,180,212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "59472252a4e5f191acf03120c58d80fb94dd18db",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
