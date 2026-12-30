@@ -761,10 +761,12 @@ async function refreshCoupons(){
   try{
     const {weeks,date}=await call('coupons');
     if(seq!==couponRequest)return;
-    const before=root.querySelector('.w-total')?.textContent;
-    snapshot={weeks,date};estimate();showWallet(root,weeks,date,refreshCoupons,(start,kind,source)=>call('fundWeek',{start,kind,source}));
-    const total=root.querySelector('.w-total');
-    if(before&&total&&before!==total.textContent)total.classList.add('changed');
+    snapshot={weeks,date};estimate();
+    showWallet(root,weeks,date,refreshCoupons,async args=>{
+      const result=await call(args.kind?'fundWeek':'layoutWeek',args);
+      setTimeout(estimate,0);
+      return result;
+    });
   }catch{
     if(seq!==couponRequest)return;
     snapshot=null;by('walletExtras').replaceChildren();estimate();root.replaceChildren('No se pudieron consultar los cupones.');
@@ -774,3 +776,23 @@ async function refreshCoupons(){
 document.addEventListener('visibilitychange',()=>{
   if(!sheet.open&&!document.hidden&&!by('app').hidden){load().catch(()=>msg('No se pudo actualizar. Comprueba tu conexión.'))}
 });
+
+// Only fetch the full ledger when another session changed a weekly layout.
+let checkingWallet=false;
+setInterval(async()=>{
+  const root=by('coupons'),current=snapshot;
+  const idle=()=>current&&current===snapshot&&!document.hidden&&!sheet.open&&!by('app').hidden&&!root.dataset.saving;
+  if(checkingWallet||!idle())return;
+  checkingWallet=true;
+  try{
+    const versions=await call('walletVersions');
+    if(!idle()||!current.weeks.some(w=>(versions[w.start]||'')!==(w.revision||'')))return;
+    if(root.querySelector('input:focus,.move-preview:not(:empty)')){
+      if(!root.querySelector('.sync-notice')){
+        const notice=el('button','Hay cambios de la otra persona · Actualizar',root);
+        notice.className='sync-notice';notice.onclick=refreshCoupons;root.prepend(notice);
+      }
+    }else await refreshCoupons();
+  }catch{/* Preserve the current view when offline. */}
+  finally{checkingWallet=false}
+},60000);

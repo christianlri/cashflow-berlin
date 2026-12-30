@@ -32,10 +32,12 @@ async function action(plan,name,args){
   if(name==='manual')return {manual:plan.manual};
   const date=today();
   if(name==='coupons')return store.coupons(date,plan);
-  if(name==='fundWeek'){
-    const {start,kind,source}=z.object({start:z.iso.date(),kind:z.enum(['bars','delivery']),source:z.union([z.literal(0),z.literal(1)])}).strict().parse(args);
-    await store.fundWeek(start,kind,source,plan);
-    return {saved:true};
+  if(name==='walletVersions')return Object.fromEntries(Object.entries(plan.walletFunding||{}).map(([k,v])=>[k,v.revision||'']));
+  if(name==='fundWeek'||name==='layoutWeek'){
+    const base={start:z.iso.date(),revision:z.union([z.literal(''),z.uuid()])};
+    const schema=name==='fundWeek'?z.object({...base,kind:z.enum(['bars','delivery']),source:z.union([z.literal(0),z.literal(1)])}):
+      z.object({...base,swaps:z.record(z.string().regex(/^[012]-[0-9]+$/),z.int().min(0).max(2)),counts:z.record(z.string().regex(/^[012]$/),z.int().min(1).max(12))});
+    return store.updateWeek(schema.strict().parse(args),plan,date);
   }
   if(name==='describe')return require('../lib/coach-reader').describe(args,plan,date);
   if(name==='scan')return require('../lib/coach-reader').extract(args,date);
@@ -96,7 +98,10 @@ module.exports=async function handler(req,res){
     const body=req.body;
     if(body?.action){
       try{return res.status(200).json(await action(plan,body.action,body.args))}
-      catch(e){return res.status(400).json({error:body.action==='describe'?'No se pudo interpretar la nota. Prueba con texto breve, comercio, importe y cuenta.':body.action==='scan'?'No se pudo leer la captura. Revisa la imagen o añade el gasto a mano.':e.message==='review'||/Shared ledger changed|concurrent update/i.test(e.message)?'Hay coincidencias nuevas. Revisa las compras otra vez antes de guardar.':body.action==='record'&&body.args?.confirm?'No se pudo confirmar el guardado. Conservamos tu selección. Revisa antes de reintentar.':e.message==='duplicate'?'Dos cargos idénticos. Añade la hora en referencia.':'Revisa fecha, categoría, cuenta y moneda. Si persiste, comprueba el registro antes de reintentar.'})}
+      catch(e){
+        if(e.message==='stale week'||/concurrent update/i.test(e.message)&&['fundWeek','layoutWeek'].includes(body.action))return res.status(409).json({error:'Otra persona cambió la semana. Actualiza la cartera y vuelve a elegir.'});
+        if(['fundWeek','layoutWeek'].includes(body.action))return res.status(400).json({error:'No se pudo confirmar el reparto. Actualiza la cartera antes de reintentar.'});
+        return res.status(400).json({error:body.action==='describe'?'No se pudo interpretar la nota. Prueba con texto breve, comercio, importe y cuenta.':body.action==='scan'?'No se pudo leer la captura. Revisa la imagen o añade el gasto a mano.':e.message==='review'||/Shared ledger changed|concurrent update/i.test(e.message)?'Hay coincidencias nuevas. Revisa las compras otra vez antes de guardar.':body.action==='record'&&body.args?.confirm?'No se pudo confirmar el guardado. Conservamos tu selección. Revisa antes de reintentar.':e.message==='duplicate'?'Dos cargos idénticos. Añade la hora en referencia.':'Revisa fecha, categoría, cuenta y moneda. Si persiste, comprueba el registro antes de reintentar.'})}
     }
     const server=new McpServer({name:'cashflow-berlin',version:'1.0.0'});
     for(const [name,description] of Object.entries({

@@ -1,5 +1,5 @@
 'use strict';
-// Amounts stay in cents. Treat category swaps as a local preference, never a bank edit.
+// Amounts stay in cents. Treat category swaps as shared weekly preferences, never a bank edit.
 function walletSide(r){
   if(r.category==='Trip'||r.category==='Delivery'||/uber\s*eats/i.test(r.commerce))return '';
   if(/abono|suscrip|deutschlandticket/i.test([r.subcategory,r.detail,r.commerce].join(' ')))return '';
@@ -78,11 +78,10 @@ function prefs(key){
   try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}
 }
 function amountsFor(w,date){
-  const key='wallet:'+w.start;
-  return flexible(w,date,prefs(key),prefs(key+':counts'));
+  return flexible(w,date,w.swaps,w.counts);
 }
 if(typeof module!=='undefined')module.exports={allocateWeek,flexible,transportBalance,walletSide};
-function showWallet(root,weeks,date,reload,fund){
+function showWallet(root,weeks,date,reload,saveWeek){
   const names=['Supermercado','Restaurantes','Delivery'];
   const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('es',{day:'numeric',month:'short'});
   const money=n=>(n/100).toLocaleString('es-ES',{style:'currency',currency:'EUR',minimumFractionDigits:2});
@@ -110,8 +109,31 @@ function showWallet(root,weeks,date,reload,fund){
   function draw(){
     const w=weeks[select.selectedIndex], key='wallet:'+w.start;
     const future=w.start>date;
-    let swaps={};
-    try{swaps=JSON.parse(localStorage.getItem(key))||{}}catch{}
+    const swaps=w.swaps||{},counts=w.counts||{};
+    async function persist(change,anchor){
+      if(root.dataset.saving)return false;
+      root.dataset.saving='1';
+      const status=node(anchor,'div','save-status','Guardando para ambos…');
+      status.setAttribute('role','status');
+      body.inert=true;extras.inert=true;select.disabled=refresh.disabled=true;
+      try{
+        const result=await saveWeek({start:w.start,revision:w.revision||'',...change});
+        if(!result?.saved||!result.revision)throw Error('Actualiza para verificar el reparto.');
+        if(change.kind)w.funding={...w.funding,[change.kind]:change.source};
+        else Object.assign(w,change);
+        w.revision=result.revision;
+      }catch(error){
+        status.textContent=error.message;
+        button(status,'fund','Actualizar',reload);
+        return false;
+      }finally{
+        delete root.dataset.saving;
+        body.inert=false;extras.inert=false;select.disabled=refresh.disabled=false;
+      }
+      if(!root.contains(body)){reload();return false}
+      draw();
+      return true;
+    }
     const {passes,open,left,cap,spent,closed,reserve,extra}=allocateWeek(w,date,swaps);
     body.replaceChildren();extras.replaceChildren();
     const hero=node(body,'div','w-hero');
@@ -121,33 +143,95 @@ function showWallet(root,weeks,date,reload,fund){
     const meter=node(hero,'div','meter');
     const bar=node(meter,'progress','');
     node(meter,'span','',cap?Math.round(spent*100/cap)+'%':'—');bar.max=cap;bar.value=spent;bar.setAttribute('aria-label','Presupuesto utilizado');
-    const prior=weeks.filter(x=>x.end<date).reduce((s,x)=>s+allocateWeek(x,date).left,0);
+    const prior=weeks.filter(x=>x.end<date).reduce((s,x)=>s+allocateWeek(x,date,x.swaps).left,0);
     const transport=transportBalance(w);
     const charges=(parent,rows)=>{
       for(const row of rows||[])node(parent,'div','charge',fmt(row.day)+' · '+row.name+' · '+(row.card||'')+' · '+money(row.cents));
     };
     const movement=node(body,'details','wallet-side ride');
     const dec=w.start==='2026-12-28';
-    node(movement,'summary','',(dec?'Transporte y otros · 28–31 dic':'Transporte variable del mes')+' · '+(transport.left==null?money(transport.spent)+' usados':transport.left<0?'Exceso '+money(-transport.left):money(transport.left)+' restantes'));
-    node(movement,'p','','Transporte variable · '+money(transport.spent));
-    charges(movement,w.mobility);
-    if(dec){
-      node(movement,'p','','Otros · '+money(transport.other));
-      charges(movement,w.other);
-      node(movement,'small','','Bolsa estimada con los topes diarios menos 132 € de comida y 18,18 € de la cena ya prevista. No es saldo de tarjeta.');
-    }else node(movement,'small','','Presupuesto mensual de ' + money(w.transportCap) + '. Se muestra el mismo saldo en todas las semanas.');
+    const ride=node(movement,'summary','');
+    node(ride,'span','',dec?'Transporte y otros · 28–31 dic':'Transporte variable · mes');
+    const used=transport.spent+transport.other;
+    node(ride,'strong','',transport.left==null?money(used)+' usados':(transport.left<0?'Exceso ':'Quedan ')+money(Math.abs(transport.left)));
+    node(ride,'small','',money(used)+' usados'+(transport.cap==null?'':' de '+money(transport.cap))+' · Ver gastos');
+    if(transport.cap>0){
+      const progress=node(ride,'progress','');
+      progress.max=transport.cap;progress.value=used;progress.setAttribute('aria-label','Presupuesto consumido');
+    }
+    if(dec)node(ride,'small','','Transporte '+money(transport.spent)+' · Otros '+money(transport.other));
+    if(transport.cap!=null)node(movement,'p','','Inicio · '+money(transport.cap));
+    let balance=transport.cap;
+    const history=[...(w.mobility||[]),...(w.other||[])].sort((a,b)=>a.day.localeCompare(b.day));
+    if(!history.length)node(movement,'small','','Sin gastos registrados.');
+    for(const entry of history){
+      const row=node(movement,'div','charge');
+      const kind=dec?((w.other||[]).includes(entry)?'Otros':'Transporte')+' · ':'';
+      node(row,'b','',fmt(entry.day)+' · '+entry.name+' · −'+money(entry.cents));
+      if(balance!=null)balance-=entry.cents;
+      node(row,'small','',kind+[entry.card,balance==null?'':'Saldo '+money(balance)].filter(Boolean).join(' · '));
+    }
+    node(movement,'small','',dec?'Bolsa compartida. Ya se separaron comida y cena.':'El saldo es mensual y se comparte entre semanas. BVG fijo va aparte.');
+    const {groups,coverage}=amountsFor(w,date);
+    const labelFor=k=>k==='bars'?'Bares':k==='delivery'?'Delivery':names[k];
+    const actions=node(body,'div','wallet-actions');
+    function preview(parent,next){
+      const after=flexible(next.week||w,date,next.swaps||swaps,counts);
+      for(const g of groups){
+        const value=after.groups[g.i].available;
+        if(g.available!==value)node(parent,'div','charge',names[g.i]+' · '+money(g.available)+' → '+money(value));
+      }
+      node(parent,'small','','Total semanal sin cambios · '+money(left));
+      return after;
+    }
+    function movePanel(parent,p){
+      const trial=node(parent,'div','move-preview');
+      for(let j=0;j<3;j++)if(j!==p.group)button(parent,'fund','A '+names[j],()=>{
+        trial.replaceChildren();
+        const next={...swaps,[p.id]:j};
+        node(trial,'b','',names[p.group]+' → '+names[j]+' · '+money(p.value));
+        preview(trial,{swaps:next});
+        node(trial,'small','','El reparto cambia para ambos. Las compras conservan su categoría.');
+        button(trial,'','Confirmar cambio',async()=>{
+          if(!await persist({swaps:next,counts},trial))return;
+          const msg=node(body.querySelector('.wallet-actions'),'div','wallet-side notice',money(p.value)+' de '+names[p.group]+' a '+names[j]+' · Guardado para ambos');
+          button(msg,'fund','Deshacer',()=>persist({swaps,counts},msg));
+        });
+        button(trial,'fund','Cancelar',()=>trial.replaceChildren());
+      });
+      parent.append(trial);
+    }
+    if(!closed){
+      const oldSwaps=prefs(key),oldCounts=prefs(key+':counts');
+      if(!w.revision&&(Object.keys(oldSwaps).length||Object.keys(oldCounts).length)){
+        const legacy=node(actions,'details','wallet-side legacy');
+        node(legacy,'summary','','Revisar reparto anterior de este dispositivo');
+        preview(legacy,{swaps:oldSwaps});
+        for(const [i,n] of Object.entries(oldCounts))node(legacy,'small','',names[i]+' · '+n+' cupones');
+        button(legacy,'fund','Compartir este reparto con ambos',()=>persist({swaps:oldSwaps,counts:oldCounts},legacy));
+      }
+      const moves=node(actions,'details','wallet-side moves');
+      node(moves,'summary','','Mover un cupón entre categorías');
+      node(moves,'small','','Elige el cupón de origen y luego el destino. Solo se mueven cupones originales sin utilizar.');
+      if(!open.length)node(moves,'p','','No quedan cupones completos sin utilizar.');
+      for(const p of open){
+        const opt=node(moves,'details','charge');
+        node(opt,'summary','',names[p.group]+' · '+money(p.value));
+        movePanel(opt,p);
+      }
+    }
     const line=node(body,'div','w-figures');
     function figure(label,value){
       const cell=node(line,'div','');
       node(cell,'small','',label);
       node(cell,'strong','',money(Math.abs(value)));
     }
-    const balance=closed?left:reserve;
-    if(classic||closed)figure(balance<0?'Por compensar':closed?'Ahorro al cierre':'Ahorro provisional',balance);
+    const savedBalance=closed?left:reserve;
+    if(classic||closed)figure(savedBalance<0?'Por compensar':closed?'Ahorro al cierre':'Ahorro provisional',savedBalance);
     figure(prior<0?'Exceso acumulado':'Ahorro acumulado',prior);
     if(!closed)button(body,'w-mode',classic?'Ver reparto flexible':'Ver cupones originales y moverlos ›',()=>{classic=!classic;draw()});
     if(!closed&&!classic){
-      const {groups}=amountsFor(w,date);
+
       node(body,'h2','','Tus cupones');
       const stack=node(body,'div','stack');
       const icons=[
@@ -165,11 +249,19 @@ function showWallet(root,weeks,date,reload,fund){
         const path=document.createElementNS(icon.namespaceURI,'path');
         path.setAttribute('d',icons[i]);icon.append(path);head.append(icon);
         const title=node(head,'span','category',names[i]);
-        const unit=[['compra','compras'],['salida','salidas'],['pedido','pedidos']][i];
-        node(title,'small','',n?n+' '+unit[n===1?0:1]+' '+(i===2?'sugerido':'sugerida')+(n===1?'':'s'):'Sin saldo');
-        node(head,'span','w-amount',money(g.available));
+        node(title,'small','',money(item.spent)+' gastados de '+money(g.cap));
+        const amount=node(head,'span','w-amount',money(g.available));
+        node(amount,'small','','Quedan');
         const detail=node(card,'div','pass-content');
-        if(!g.available)node(detail,'div','','Presupuesto · '+money(g.cap)+' / Usado · '+money(item.spent));
+        for(const c of coverage){
+          const from=c.sources.find(x=>x.i===i);
+          if(from)node(detail,'div','charge','−'+money(from.cents)+' para '+labelFor(c.kind));
+          if(c.kind===i||(c.kind==='delivery'&&i===2)){
+            for(const source of c.sources)node(detail,'div','charge','+'+money(source.cents)+' desde '+names[source.i]);
+            if(c.rest)node(detail,'div','charge',money(c.rest)+' sin cubrir');
+          }
+        }
+        if(item.visits.length)charges(detail,item.visits);
         if(g.available){
           const grid=node(detail,'div','w-grid');
           const trial=node(detail,'div','w-trial');
@@ -199,29 +291,18 @@ function showWallet(root,weeks,date,reload,fund){
             node(ticket,'span','','Simular ›');
           }
           const controls=node(detail,'div','w-controls');
-          function adjust(delta){
-            const k=key+':counts';
-            try{localStorage.setItem(k,JSON.stringify({...prefs(k),[i]:n+delta}))}
-            catch{node(card,'small','','No se pudo guardar el reparto.');return}
-            draw();body.querySelector('.w-'+i).open=true;
+          async function adjust(delta){
+            const next={...counts};
+            if(delta===0)delete next[i];else next[i]=n+delta;
+            if(await persist({swaps,counts:next},detail))body.querySelector('.w-'+i).open=true;
           }
+          node(detail,'small','','Cambia la cantidad de cupones para ambos sin mover dinero.');
           const minus=button(controls,'','−',()=>adjust(-1));
           minus.disabled=n<=1;minus.setAttribute('aria-label','Un cupón menos en '+names[i]);
-          node(controls,'span','','Repartir en '+n+(n===1?' cupón':' cupones'));
+          node(controls,'span','','Dividir el saldo en '+n+(n===1?' cupón':' cupones'));
           const plus=button(controls,'','+',()=>adjust(1));
           plus.disabled=n>=Math.min(g.available,12);plus.setAttribute('aria-label','Un cupón más en '+names[i]);
-          const countKey=key+':counts';
-          if(prefs(countKey)[i])button(detail,'w-auto','Restaurar reparto automático',()=>{
-            const counts=prefs(countKey);delete counts[i];
-            localStorage.setItem(countKey,JSON.stringify(counts));draw();
-          });
-        }
-        if(g.remaining<0)node(detail,'div','w-extra','Exceso de '+money(-g.remaining));
-        if(g.remaining>g.available)node(detail,'div','w-extra',money(g.remaining-g.available)+' cubren otras categorías.');
-        if(item.visits.length){
-          const list=node(detail,'details','w-visits');
-          node(list,'summary','','Ver gastos · '+money(item.spent));
-          for(const v of item.visits)node(list,'div','',fmt(v.day)+' · '+v.name+' · '+money(v.cents));
+          if(counts[i])button(detail,'w-auto','Restaurar reparto automático',()=>adjust(0));
         }
       }
       extras.append(line);node(extras,'small','w-foot','Cada compra guardada descuenta su importe. Los cupones son sugerencias. Lo que sobre al cierre pasa al ahorro.');
@@ -252,12 +333,7 @@ function showWallet(root,weeks,date,reload,fund){
           }else if(closed)node(detail,'div','','Sin utilizar al cierre.');
           else{
             node(detail,'div','',money(p.value)+' · '+names[i]+(p.source!==i?' · Antes en '+names[p.source]:''));
-            node(detail,'small','','Se descuenta al registrar la compra. Cambiar categoría solo afecta esta billetera en este navegador.');
-            for(let j=0;j<3;j++)if(j!==i)button(detail,'w-move','Mover a '+names[j],()=>{
-              try{localStorage.setItem(key,JSON.stringify({...swaps,[p.id]:j}))}
-              catch{node(detail,'small','','No se pudo guardar el cambio.');return}
-              draw();
-            });
+            movePanel(detail,p);
           }
         });
         b.setAttribute('aria-expanded','false');
@@ -266,7 +342,7 @@ function showWallet(root,weeks,date,reload,fund){
       for(const v of extra.filter(x=>x.group===i))node(detail,'div','w-extra','Sin cupón · '+v.name+' · '+money(v.cents));
     }
     }
-    body.append(movement);
+    body.append(actions,movement);
     // December has its own short envelope. Preview January separately.
     const period=dec?weeks.find(x=>x.start==='2027-01-01'):w;
     if(period?.monthCap)drawMonth(period,dec);
@@ -347,32 +423,33 @@ function showWallet(root,weeks,date,reload,fund){
         node(balances,'small','','Las líneas de crédito se muestran por separado. Los saldos pueden haber cambiado desde la fecha indicada.');
       }
     }
-    const {coverage}=amountsFor(w,date);
+
     for(const c of coverage){
       const label=c.kind==='bars'?'Bares':c.kind==='delivery'?'Delivery':names[c.kind];
-      const box=node(body,'details','wallet-side');
+      const box=node(actions,'details','wallet-side');
       const breakdown=c.sources.map(s=>names[s.i]+' '+money(s.cents));
       if(c.rest)breakdown.push('Sin cubrir '+money(c.rest));
-      node(box,'summary','',label+' · '+money(c.amount)+' · Ver reparto');
+      node(box,'summary','',label+' · '+money(c.amount)+' · Ver de dónde sale');
       node(box,'p','',breakdown.join(' · '));
-      if(!closed&&typeof c.kind==='string')box.open=true;
+
       charges(box,c.kind==='bars'?w.bars:w.items[c.kind==='delivery'?2:c.kind].visits);
       if(!closed&&typeof c.kind==='string'){
         const chosen=w.funding?.[c.kind];
-        const status=node(box,'small','',chosen==null?'¿Qué cupón usamos primero esta semana? El reparto es provisional hasta que elijas.':'Prioridad compartida · '+names[chosen]);
+        const status=node(box,'small','','Primero se usa '+names[chosen??1]+'. Si falta, se usa otra categoría. Elige otra prioridad para ver el efecto.');
         status.setAttribute('role','status');
         for(const i of [1,0]){
-          const pick=button(box,'fund',names[i],async()=>{
-            const buttons=box.querySelectorAll('button');
-            buttons.forEach(b=>b.disabled=true);
-            try{
-              await fund(w.start,c.kind,i);
-              w.funding={...w.funding,[c.kind]:i};
-              draw();
-            }catch{
-              status.textContent='No se pudo confirmar. Actualiza el saldo antes de reintentar.';
-              buttons.forEach(b=>b.disabled=false);
-            }
+          const pick=button(box,'fund','Primero '+names[i],()=>{
+            box.querySelector('.move-preview')?.remove();
+            const trial=node(box,'div','move-preview');
+            const change=preview(trial,{week:{...w,funding:{...w.funding,[c.kind]:i}}});
+            const updated=change.coverage.find(x=>x.kind===c.kind);
+            node(trial,'p','',updated.sources.map(x=>names[x.i]+' '+money(x.cents)).join(' · ')||'Sin saldo disponible');
+            button(trial,'','Confirmar para ambos',async()=>{
+              if(!await persist({kind:c.kind,source:i},trial))return;
+              const msg=node(body.querySelector('.wallet-actions'),'div','wallet-side notice',label+' · Prioridad guardada para ambos en '+names[i]);
+              msg.setAttribute('role','status');
+            });
+            button(trial,'fund','Cancelar',()=>trial.remove());
           });
           pick.setAttribute('aria-pressed',String(i===chosen));
         }

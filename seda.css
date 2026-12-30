@@ -143,3 +143,20 @@ body,button,input,select,textarea,#coupons .w-ticket span{font-family:var(--book
 #coupons .budget-box :is(strong,b){white-space:nowrap}
 #coupons .budget-box input{font-size:16px}
 @media(max-width:390px){#coupons .budget-box summary{font-size:14px}#coupons .stack .w-head{font-size:15px;overflow-wrap:anywhere}}
+
+#coupons .w-hero{background:#faf5f7;color:var(--ink);box-shadow:none;border:0;padding:16px;animation:none}
+#coupons .w-total{font-size:clamp(36px,10vw,50px);letter-spacing:-1.6px;animation:none}
+#coupons .w-caption{font-size:16px}
+#coupons .meter progress::-webkit-progress-value{background:#83526b}
+#coupons .meter progress::-webkit-progress-bar{background:#e8dce2}
+#coupons .stack .w-amount{text-align:right}
+#coupons .stack .w-amount small{display:block;color:inherit;font:450 12px var(--book)}
+#coupons .stack .category small{font-size:12px;letter-spacing:0}
+#coupons .ride summary strong,#coupons .ride summary small{display:block}
+#coupons .ride summary strong{font-size:22px}
+#coupons .ride progress{display:block;margin:6px 0;width:100%;height:8px;accent-color:#395986}
+#coupons .move-preview:not(:empty),#coupons .notice{padding:12px;background:#fff9fb;color:var(--ink);border-radius:14px}
+#coupons .move-preview button,#coupons .wallet-side .fund{min-height:44px}
+#coupons .move-preview button:not(.fund){background:var(--wine);color:white}
+#coupons .wallet-actions .charge summary{padding:9px 0}
+#coupons .wallet-actions .charge{padding:3px 0}
