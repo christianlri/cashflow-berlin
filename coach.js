@@ -79,6 +79,7 @@ function render(r,parent){
   }
   el('h2',r.date+' · '+(r.health===null?'Aún no hay gastos registrados':r.health+' % de cumplimiento'),parent);
   el('small',r.message||'Ritmo parcial según lo registrado. Incluye pendientes. La cifra de hoy reparte lo restante, no es una meta de consumo.',parent);
+  if(r.monthly)el('p','Mes · '+euro(r.monthly.spent)+' de '+euro(r.monthly.cap)+' · Quedan '+euro(r.monthly.remaining),parent);
   if(r.last)el('p','Último gasto registrado el '+r.last,parent);
   for(const c of r.categories){
     const row=el('div','',parent);row.className='line';
@@ -237,7 +238,7 @@ function impact(parent,items,verified=false){
     if(rides||other){
       const t=transportBalance(w);
       if(rides)el('p','Movilidad · '+euro(rides/100),box);
-      if(t.left!=null)el('p',(w.ceiling?'Movilidad y otros':'Movilidad de enero')+' · '+euro(t.left/100)+' → '+euro((t.left-rides-other)/100),box);
+      if(t.left!=null)el('p',(w.ceiling?'Movilidad y otros':'Movilidad del mes')+' · '+euro(t.left/100)+' → '+euro((t.left-rides-other)/100),box);
     }
     if(total){
       for(const c of b.coverage){

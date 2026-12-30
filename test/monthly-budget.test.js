@@ -1,0 +1,31 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {coupons}=require('../lib/coupons');
+const {daily}=require('../lib/coach');
+const months={};
+for(let i=1;i<=4;i++)months['2027-0'+i]={Supermercado:201.01,Restaurantes:123.34,Delivery:55.67,'Transporte variable':i*10,Hogar:0,'Sin asignar':20};
+const settings={months,travel:{},pooledCategories:['Hogar']};
+test('wallet covers every day and preserves each monthly allocation to the cent',()=>{
+ const weeks=coupons([{category:'Transport',day:'2027-01-30',eur:-3}],'2027-04-30',settings);
+ for(const [month,caps] of Object.entries(months)){
+   const ws=weeks.filter(w=>w.start.startsWith(month));
+   let day=new Date(month+'-01');
+   for(const w of ws){
+     assert.equal(w.start,day.toISOString().slice(0,10));
+     assert.ok(w.end.startsWith(month));
+     day=new Date(Date.parse(w.end)+86400000);
+     assert.equal(w.transportCap,caps['Transporte variable']*100);
+     assert.equal(w.mobility.length,month==='2027-01'?1:0);
+   }
+   assert.equal(day.getUTCDate(),1);
+   for(const [i,key] of ['Supermercado','Restaurantes','Delivery'].entries())
+     assert.equal(ws.flatMap(w=>w.items[i].values).reduce((a,v)=>a+Math.round(v*100),0),Math.round(caps[key]*100));
+ }
+});
+test('shared purchases count once and keep their original category',()=>{
+ const row={date:'2027-01-01',category:'Hogar',eur:7};
+ const result=daily(settings,[row],row.date);
+ assert.equal(result.monthly.spent,7);
+ assert.equal(result.categories.find(x=>x.category==='Sin asignar').remaining,13);
+ assert.equal(row.category,'Hogar');
+});

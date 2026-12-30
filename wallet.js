@@ -20,7 +20,7 @@ function allocateWeek(w,date,swaps={}){
   const closed=date>w.end;
   const passes=w.items.flatMap((x,i)=>x.values.map((v,j)=>{
     const id=i+'-'+j, target=swaps[id];
-    return {id,source:i,group:[0,1,2].includes(target)?target:i,value:v*100};
+    return {id,source:i,group:[0,1,2].includes(target)?target:i,value:Math.round(v*100)};
   }));
   const extra=[];
   w.items.forEach((item,i)=>{
@@ -122,6 +122,7 @@ function showWallet(root,weeks,date,reload,fund){
     const bar=node(meter,'progress','');
     node(meter,'span','',cap?Math.round(spent*100/cap)+'%':'—');bar.max=cap;bar.value=spent;bar.setAttribute('aria-label','Presupuesto utilizado');
     const prior=weeks.filter(x=>x.end<date).reduce((s,x)=>s+allocateWeek(x,date).left,0);
+    if(w.monthCap)node(body,'small','','Tope mensual con suscripciones · '+money(w.monthCap)+(w.goal&&w.goal*100<w.monthCap?' · Objetivo '+money(w.goal*100):''));
     const line=node(body,'div','w-figures');
     function figure(label,value){
       const cell=node(line,'div','');
@@ -258,14 +259,14 @@ function showWallet(root,weeks,date,reload,fund){
     };
     const movement=node(body,'details','wallet-side');
     const dec=w.start==='2026-12-28';
-    node(movement,'summary','',(dec?'Movilidad y otros · 28–31 dic':'Movilidad · enero')+' · '+(transport.left==null?money(transport.spent)+' usados':transport.left<0?'Exceso '+money(-transport.left):money(transport.left)+' restantes'));
+    node(movement,'summary','',(dec?'Movilidad y otros · 28–31 dic':'Movilidad del mes')+' · '+(transport.left==null?money(transport.spent)+' usados':transport.left<0?'Exceso '+money(-transport.left):money(transport.left)+' restantes'));
     node(movement,'p','','Transporte variable · '+money(transport.spent));
     charges(movement,w.mobility);
     if(dec){
       node(movement,'p','','Otros · '+money(transport.other));
       charges(movement,w.other);
       node(movement,'small','','Bolsa estimada con los topes diarios menos 132 € de comida y 18,18 € de la cena ya prevista. No es saldo de tarjeta.');
-    }else node(movement,'small','','80 € para todo enero. Se muestra el mismo saldo en todas las semanas.');
+    }else node(movement,'small','','Presupuesto mensual de ' + money(w.transportCap) + '. Se muestra el mismo saldo en todas las semanas.');
     const {coverage}=amountsFor(w,date);
     for(const c of coverage){
       const label=c.kind==='bars'?'Bares':c.kind==='delivery'?'Delivery':names[c.kind];
