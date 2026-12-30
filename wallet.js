@@ -115,14 +115,27 @@ function showWallet(root,weeks,date,reload,fund){
     const {passes,open,left,cap,spent,closed,reserve,extra}=allocateWeek(w,date,swaps);
     body.replaceChildren();extras.replaceChildren();
     const hero=node(body,'div','w-hero');
-    node(hero,'div','w-caption',left<0?'Exceso':closed?'Ahorro al cierre':future?'Previsión':'Disponible para ambos');
+    node(hero,'div','w-caption',left<0?'Exceso':closed?'Ahorro al cierre':future?'Comida y bares · Previsión semanal':'Comida y bares · Resto de la semana');
     node(hero,'div','w-total'+(left%100?' long':''),money(Math.abs(left)));
     node(hero,'div','w-spent',money(spent)+' de '+money(cap)+' usados en comida y bares');
     const meter=node(hero,'div','meter');
     const bar=node(meter,'progress','');
     node(meter,'span','',cap?Math.round(spent*100/cap)+'%':'—');bar.max=cap;bar.value=spent;bar.setAttribute('aria-label','Presupuesto utilizado');
     const prior=weeks.filter(x=>x.end<date).reduce((s,x)=>s+allocateWeek(x,date).left,0);
-    if(w.monthCap)node(body,'small','','Tope mensual con suscripciones · '+money(w.monthCap)+(w.goal&&w.goal*100<w.monthCap?' · Objetivo '+money(w.goal*100):''));
+    const transport=transportBalance(w);
+    const charges=(parent,rows)=>{
+      for(const row of rows||[])node(parent,'div','charge',fmt(row.day)+' · '+row.name+' · '+(row.card||'')+' · '+money(row.cents));
+    };
+    const movement=node(body,'details','wallet-side ride');
+    const dec=w.start==='2026-12-28';
+    node(movement,'summary','',(dec?'Transporte y otros · 28–31 dic':'Transporte variable del mes')+' · '+(transport.left==null?money(transport.spent)+' usados':transport.left<0?'Exceso '+money(-transport.left):money(transport.left)+' restantes'));
+    node(movement,'p','','Transporte variable · '+money(transport.spent));
+    charges(movement,w.mobility);
+    if(dec){
+      node(movement,'p','','Otros · '+money(transport.other));
+      charges(movement,w.other);
+      node(movement,'small','','Bolsa estimada con los topes diarios menos 132 € de comida y 18,18 € de la cena ya prevista. No es saldo de tarjeta.');
+    }else node(movement,'small','','Presupuesto mensual de ' + money(w.transportCap) + '. Se muestra el mismo saldo en todas las semanas.');
     const line=node(body,'div','w-figures');
     function figure(label,value){
       const cell=node(line,'div','');
@@ -253,20 +266,87 @@ function showWallet(root,weeks,date,reload,fund){
       for(const v of extra.filter(x=>x.group===i))node(detail,'div','w-extra','Sin cupón · '+v.name+' · '+money(v.cents));
     }
     }
-    const transport=transportBalance(w);
-    const charges=(parent,rows)=>{
-      for(const row of rows||[])node(parent,'div','charge',fmt(row.day)+' · '+row.name+' · '+(row.card||'')+' · '+money(row.cents));
-    };
-    const movement=node(body,'details','wallet-side');
-    const dec=w.start==='2026-12-28';
-    node(movement,'summary','',(dec?'Movilidad y otros · 28–31 dic':'Movilidad del mes')+' · '+(transport.left==null?money(transport.spent)+' usados':transport.left<0?'Exceso '+money(-transport.left):money(transport.left)+' restantes'));
-    node(movement,'p','','Transporte variable · '+money(transport.spent));
-    charges(movement,w.mobility);
-    if(dec){
-      node(movement,'p','','Otros · '+money(transport.other));
-      charges(movement,w.other);
-      node(movement,'small','','Bolsa estimada con los topes diarios menos 132 € de comida y 18,18 € de la cena ya prevista. No es saldo de tarjeta.');
-    }else node(movement,'small','','Presupuesto mensual de ' + money(w.transportCap) + '. Se muestra el mismo saldo en todas las semanas.');
+    body.append(movement);
+    // December has its own short envelope. Preview January separately.
+    const period=dec?weeks.find(x=>x.start==='2027-01-01'):w;
+    if(period?.monthCap)drawMonth(period,dec);
+    function drawMonth(period,preview){
+      const {monthCap,monthLimits={},goal,outlook}=period;
+      const month=new Intl.DateTimeFormat('es',{month:'long',timeZone:'UTC'}).format(new Date(period.start));
+      const cents=v=>Math.round(v*100);
+      const total=values=>Object.values(values).reduce((n,v)=>n+cents(v),0);
+      function panel(label,amount,hint){
+        const box=node(body,'details','wallet-side budget-box');
+        const summary=node(box,'summary','');
+        const text=node(summary,'span','',label);
+        if(hint)node(text,'small','',hint);
+        node(summary,'strong','',amount);
+        return box;
+      }
+      function row(box,label,value){
+        const line=node(box,'div','charge split');
+        node(line,'span','',label);
+        node(line,'b','',money(value));
+      }
+      if(preview)node(body,'h2','','Próximo mes · '+month);
+      const plan=panel('Tope de '+month,money(monthCap),'Incluye suscripciones');
+      for(const [name,value] of Object.entries(monthLimits)){
+        if(value>0)row(plan,name,cents(value));
+      }
+      if(goal&&cents(goal)<monthCap)row(plan,'Objetivo',cents(goal));
+      node(plan,'small','','Sin asignar cubre gastos sin partida propia. Es parte del tope, no efectivo disponible.');
+      node(body,'h2','','Compromisos de '+month);
+      const fixed=outlook?.fixed;
+      if(fixed){
+        const bills=panel('Gastos fijos',money(total(fixed)),'Fuera del tope variable');
+        for(const [label,value] of Object.entries(fixed))row(bills,label,cents(value));
+        node(bills,'small','','Previsión del mes completo, incluidos pagos ya realizados.');
+      }
+      const sub=cents(monthLimits.Suscripciones||0);
+      const stream=outlook?.streaming;
+      const subs=panel('Suscripciones',money(sub),'Dentro de '+money(monthCap));
+      if(stream){
+        row(subs,'Streaming estimado',total(stream));
+        for(const [label,value] of Object.entries(stream))row(subs,label,cents(value));
+        row(subs,'Resto del tope',sub-total(stream));
+        node(subs,'small','','Renovaciones por confirmar.');
+      }else node(subs,'small','','Incluye streaming y servicios digitales. Desglose pendiente de confirmar.');
+      node(body,'h2','','Salud financiera');
+      if(fixed&&Number.isFinite(outlook.income)){
+        const income=cents(outlook.income);
+        const box=panel('Margen antes de deudas',money(income-total(fixed)-monthCap),'Proyección de '+month);
+        row(box,'Ingreso estimado',income);
+        row(box,'Gastos fijos',-total(fixed));
+        row(box,'Variable al máximo',-monthCap);
+        node(box,'small','','Falta descontar deudas y extraordinarios. Este margen no es un saldo bancario.');
+      }else{
+        const box=panel('Estimar margen','Calcular','Solo en esta vista');
+        const fields=['Ingreso estimado (€)','Fijos fuera del tope (€)'].map(label=>{
+          const field=node(box,'label','',label);
+          const input=node(field,'input','');
+          input.inputMode='decimal';input.autocomplete='off';
+          return input;
+        });
+        const result=node(box,'p','','');
+        result.setAttribute('aria-live','polite');
+        box.oninput=()=>{
+          const values=fields.map(f=>f.value.trim().replace(',','.'));
+          result.textContent=values.every(v=>/^\d+([.]\d{1,2})?$/.test(v))?'Antes de deudas · '+money(cents(values[0])-cents(values[1])-monthCap):'Introduce ambos importes sin separador de miles.';
+        };
+        node(box,'small','','Se descuenta el tope variable completo de '+money(monthCap)+'.');
+      }
+      if(period.balances){
+        const balances=panel('Últimos saldos','Ver detalle','Según el último registro de cada cuenta');
+        for(const key of ['N26','Premia','Amex']){
+          const item=period.balances[key];
+          if(!item)continue;
+          const line=node(balances,'div','charge split');
+          node(line,'span','',key+(key==='N26'?' · Caja':' · Crédito disponible')+' · '+fmt(item.date)+' '+item.date.slice(0,4));
+          node(line,'b','',item.amount.toLocaleString('es-PE',{style:'currency',currency:item.currency}));
+        }
+        node(balances,'small','','Las líneas de crédito se muestran por separado. Los saldos pueden haber cambiado desde la fecha indicada.');
+      }
+    }
     const {coverage}=amountsFor(w,date);
     for(const c of coverage){
       const label=c.kind==='bars'?'Bares':c.kind==='delivery'?'Delivery':names[c.kind];

@@ -14,6 +14,8 @@ test('wallet covers every day and preserves each monthly allocation to the cent'
      assert.equal(w.start,day.toISOString().slice(0,10));
      assert.ok(w.end.startsWith(month));
      day=new Date(Date.parse(w.end)+86400000);
+     assert.deepEqual(w.monthLimits,caps);
+     assert.equal(w.monthCap,Object.values(caps).reduce((sum,n)=>sum+Math.round(n*100),0));
      assert.equal(w.transportCap,caps['Transporte variable']*100);
      assert.equal(w.mobility.length,month==='2027-01'?1:0);
    }
@@ -28,4 +30,11 @@ test('shared purchases count once and keep their original category',()=>{
  assert.equal(result.monthly.spent,7);
  assert.equal(result.categories.find(x=>x.category==='Sin asignar').remaining,13);
  assert.equal(row.category,'Hogar');
+});
+test('wallet selects the correct outlook and preserves the date of the last balance',()=>{
+  const jan={fixed:{housing:500},income:1250},balances={N26:{date:'2026-12-29',amount:42,currency:'EUR'}};
+  const weeks=coupons([],'2026-12-30',{...settings,walletOverview:{periods:{'2027-01':jan},balances}});
+  assert.deepEqual(weeks[1].outlook,jan);
+  assert.deepEqual(weeks[1].balances,balances);
+  assert.equal(weeks.find(w=>w.start==='2027-02-01').outlook,undefined);
 });

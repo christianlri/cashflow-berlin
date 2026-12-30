@@ -113,3 +113,33 @@ h1{margin-bottom:18px}
 .wallet-side small{display:block;color:#624353;margin:8px 0}
 #coupons .wallet-side .fund{background:#f2dfea;color:var(--wine);font-size:14px;margin:4px;padding:12px}
 #coupons .wallet-side .fund[aria-pressed=true]{background:var(--wine);color:white}
+
+@font-face{font-family:"DM Sans";src:url("/fonts/dm-sans-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{--book:"DM Sans",-apple-system,BlinkMacSystemFont,sans-serif}
+body,button,input,select,textarea,#coupons .w-ticket span{font-family:var(--book)}
+#coupons{font-variant-numeric:tabular-nums}
+#coupons .w-hero{background:linear-gradient(115deg,#492038,#803650);color:#fff7f2}
+#coupons .w-caption,#coupons .w-spent{color:inherit}
+#coupons .meter progress::-webkit-progress-value{background:#ffb692}
+#coupons .meter progress::-webkit-progress-bar{background:#ffffff33}
+#coupons .stack{filter:none}
+#coupons .stack details.w-expand{background:#cde7d7;color:#16382d;margin:0 0 9px;padding:0 15px;border-radius:20px}
+#coupons .stack details.w-expand.w-1{background:#facbd7;color:#592238}
+#coupons .stack details.w-expand.w-2{background:#ffdab5;color:#542a12}
+#coupons .stack .w-head{min-height:74px}
+#coupons .stack .w-head:after{border-color:currentColor}
+#coupons .stack .pass-content{border-top:1px dashed #43243d50;padding-top:12px}
+#coupons .stack .pass-content :is(small,summary,.w-trial,.w-visits){color:inherit}
+#coupons .stack .w-ticket{font-weight:600;min-height:45px}
+#coupons .wallet-side{background:#fffc;border-radius:18px}
+#coupons .ride{background:#d3e4ff;color:#203555}
+#coupons .budget-box summary,#coupons .split{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#coupons .budget-box summary{list-style:none;cursor:pointer}
+#coupons .budget-box summary::-webkit-details-marker{display:none}
+#coupons .budget-box summary:after{content:"";width:7px;height:7px;flex-shrink:0;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#coupons .budget-box[open] summary:after{transform:rotate(225deg)}
+#coupons .budget-box summary small{font-weight:450;margin:3px 0 0}
+#coupons .budget-box strong{margin-left:auto}
+#coupons .budget-box :is(strong,b){white-space:nowrap}
+#coupons .budget-box input{font-size:16px}
+@media(max-width:390px){#coupons .budget-box summary{font-size:14px}#coupons .stack .w-head{font-size:15px;overflow-wrap:anywhere}}
