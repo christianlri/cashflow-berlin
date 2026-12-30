@@ -167,10 +167,15 @@ function showWallet(root,weeks,date,reload,saveWeek){
     const meter=node(hero,'div','meter');
     const bar=node(meter,'progress','');
     node(meter,'span','',cap?Math.round(spent*100/cap)+'%':'—');bar.max=cap;bar.value=spent;bar.setAttribute('aria-label','Presupuesto utilizado');
+    if(left>0&&!closed&&!future){
+      const days=Math.round((Date.parse(w.end)-Date.parse(date))/864e5)+1;
+      const last=new Date(w.end+'T12:00:00').toLocaleDateString('es',{weekday:'long',day:'numeric',month:'short'});
+      node(hero,'div','w-pace','Hasta el '+last+(days>1?' · unos '+money(Math.floor(left/days))+' al día':''));
+    }
     const prior=weeks.filter(x=>x.end<date).reduce((s,x)=>s+allocateWeek(x,date,x.swaps).left,0);
     const transport=transportBalance(w);
     const charges=(parent,rows)=>{
-      for(const row of rows||[])node(parent,'div','charge',fmt(row.day)+' · '+row.name+' · '+(row.card||'')+' · '+money(row.cents));
+      for(const row of rows||[])node(parent,'div','charge',[fmt(row.day),row.name,row.card,money(row.cents)].filter(Boolean).join(' · '));
     };
     const movement=node(body,'details','wallet-side ride');
     const dec=w.start==='2026-12-28';
@@ -199,7 +204,10 @@ function showWallet(root,weeks,date,reload,saveWeek){
     node(movement,'small','',extended?'Un solo saldo desde el 28 de diciembre hasta el 31 de enero. El abono BVG va aparte.':'El saldo es mensual y se comparte entre semanas. BVG fijo va aparte.');
     const {groups,coverage}=amountsFor(w,date);
     const labelFor=k=>k==='bars'?'Bares':k==='delivery'?'Delivery':names[k];
+    // Confirmations stay visible in actions while the rarely used controls fold away.
     const actions=node(body,'div','wallet-actions');
+    const settings=node(actions,'details','wallet-side week-settings');
+    node(settings,'summary','','Ajustes de la semana');
     function preview(parent,next){
       const after=flexible(next.week||w,date,next.swaps||swaps,counts);
       for(const g of groups){
@@ -229,13 +237,13 @@ function showWallet(root,weeks,date,reload,saveWeek){
     if(!closed){
       const oldSwaps=prefs(key),oldCounts=prefs(key+':counts');
       if(!w.revision&&(Object.keys(oldSwaps).length||Object.keys(oldCounts).length)){
-        const legacy=node(actions,'details','wallet-side legacy');
+        const legacy=node(settings,'details','wallet-side legacy');
         node(legacy,'summary','','Revisar reparto anterior de este dispositivo');
         preview(legacy,{swaps:oldSwaps});
         for(const [i,n] of Object.entries(oldCounts))node(legacy,'small','',names[i]+' · '+n+' cupones');
         button(legacy,'fund','Compartir este reparto con ambos',()=>persist({swaps:oldSwaps,counts:oldCounts},legacy));
       }
-      const moves=node(actions,'details','wallet-side moves');
+      const moves=node(settings,'details','wallet-side moves');
       node(moves,'summary','','Mover un cupón entre categorías');
       node(moves,'small','','Elige el cupón de origen y luego el destino. Solo se mueven cupones originales sin utilizar.');
       if(!open.length)node(moves,'p','','No quedan cupones completos sin utilizar.');
@@ -274,19 +282,36 @@ function showWallet(root,weeks,date,reload,saveWeek){
         const path=document.createElementNS(icon.namespaceURI,'path');
         path.setAttribute('d',icons[i]);icon.append(path);head.append(icon);
         const title=node(head,'span','category',names[i]);
-        node(title,'small','',money(item.spent)+' gastados de '+money(g.cap));
-        const amount=node(head,'span','w-amount',money(g.available));
-        node(amount,'small','','Quedan');
+        // The budget is spent by its own purchases or lent to cover another category.
+        const lent=coverage.flatMap(c=>c.sources.filter(x=>x.i===i).map(x=>({kind:c.kind,cents:x.cents})));
+        const lentTotal=sumCharges(lent),over=Math.max(0,-g.remaining);
+        node(title,'small','',over?money(item.spent)+' de '+money(g.cap):lentTotal?money(lentTotal)+' para otros gastos':'de '+money(g.cap));
+        const amount=node(head,'span','w-amount',over?'+'+money(over):money(g.available));
+        node(amount,'small','',over?'De más':'Quedan');
+        const split=node(head,'span','w-split');split.setAttribute('aria-hidden','true');
+        for(const [cls,cents] of [['own',Math.min(item.spent,g.cap)],['lent',lentTotal],['free',g.available]])
+          if(cents)node(split,'i',cls).style.flexGrow=cents;
         const detail=node(card,'div','pass-content');
+        const sum=(label,cents)=>{
+          const line=node(detail,'div','w-sum');
+          node(line,'span','',label);node(line,'b','',cents);
+        };
+        sum('Presupuesto',money(g.cap));
+        sum('Compras de '+names[i],'−'+money(item.spent));
         for(const c of coverage){
           const from=c.sources.find(x=>x.i===i);
-          if(from)node(detail,'div','charge','−'+money(from.cents)+' para '+labelFor(c.kind));
+          if(from)sum('Cubrió '+labelFor(c.kind),'−'+money(from.cents));
           if(c.kind===i||(c.kind==='delivery'&&i===2)){
-            for(const source of c.sources)node(detail,'div','charge','+'+money(source.cents)+' desde '+names[source.i]);
-            if(c.rest)node(detail,'div','charge',money(c.rest)+' sin cubrir');
+            for(const source of c.sources)sum('Lo cubrió '+names[source.i],'+'+money(source.cents));
+            if(c.rest)sum('Sin cubrir',money(c.rest));
           }
         }
-        if(item.visits.length)charges(detail,item.visits);
+        sum('Quedan',money(g.available));
+        if(item.visits.length){
+          const list=node(detail,'details','w-visits');list.open=true;
+          node(list,'summary','','Compras · '+item.visits.length);
+          charges(list,item.visits);
+        }
         if(g.available){
           const grid=node(detail,'div','w-grid');
           const trial=node(detail,'div','w-trial');
@@ -315,6 +340,8 @@ function showWallet(root,weeks,date,reload,saveWeek){
             ticket.setAttribute('aria-expanded','false');
             node(ticket,'span','','Simular ›');
           }
+          // Splitting a few euros is noise. Keep the control if a split is already saved.
+          if(g.available<1000&&n<2&&!counts[i])continue;
           const controls=node(detail,'div','w-controls');
           async function adjust(delta){
             const next={...counts};
@@ -329,6 +356,28 @@ function showWallet(root,weeks,date,reload,saveWeek){
           plus.disabled=n>=Math.min(g.available,12);plus.setAttribute('aria-label','Un cupón más en '+names[i]);
           if(counts[i])button(detail,'w-auto','Restaurar reparto automático',()=>adjust(0));
         }
+      }
+      if(w.bars?.length){
+        const cover=coverage.find(c=>c.kind==='bars');
+        const card=node(stack,'details','w-pass w-expand w-bars');
+        const head=node(card,'summary','w-head');
+        const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        icon.setAttribute('viewBox','-1 -1 26 26');icon.setAttribute('aria-hidden','true');
+        const path=document.createElementNS(icon.namespaceURI,'path');
+        path.setAttribute('d','M5 8h11v12H5ZM16 11h3a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-3M8.500 12v4M12.500 12v4M5 8a3 3 0 0 1 3-4 4 4 0 0 1 7 1 2 2 0 0 1 1 3');
+        icon.append(path);head.append(icon);
+        const title=node(head,'span','category','Bares');
+        const from=cover.sources.map(s=>names[s.i]).join(' y ');
+        node(title,'small','',from?'Sin cupones propios · cubre '+from:'Sin cupones ni saldo para cubrirlo');
+        node(node(head,'span','w-amount',money(cover.amount)),'small','','Gastado');
+        const detail=node(card,'div','pass-content');
+        const lines=cover.sources.map(s=>['Lo cubrió '+names[s.i],s.cents]);
+        if(cover.rest)lines.push(['Sin cubrir',cover.rest]);
+        for(const [label,cents] of lines){
+          const line=node(detail,'div','w-sum');
+          node(line,'span','',label);node(line,'b','',money(cents));
+        }
+        charges(detail,w.bars);
       }
       extras.append(line);node(extras,'small','w-foot','Cada compra guardada descuenta su importe. Los cupones son sugerencias. Lo que sobre al cierre pasa al ahorro.');
     }else{
@@ -385,7 +434,7 @@ function showWallet(root,weeks,date,reload,saveWeek){
       const cents=v=>Math.round(v*100);
       const total=values=>Object.values(values).reduce((n,v)=>n+cents(v),0);
       function panel(label,amount,hint){
-        const box=node(body,'details','wallet-side budget-box');
+        const box=node(area,'details','wallet-side budget-box');
         const summary=node(box,'summary','');
         const text=node(summary,'span','',label);
         if(hint)node(text,'small','',hint);
@@ -397,14 +446,16 @@ function showWallet(root,weeks,date,reload,saveWeek){
         node(line,'span','',label);
         node(line,'b','',money(value));
       }
-      if(preview)node(body,'h2','','Próximo mes · '+month);
+      const area=node(body,'details','wallet-side month-plan');
+      const top=node(area,'summary','',(preview?'Próximo mes · ':'Plan de ')+month);
+      node(top,'small','','Tope, gastos fijos y margen');
       const plan=panel('Tope de '+month,money(monthCap),'Incluye suscripciones');
       for(const [name,value] of Object.entries(monthLimits)){
         if(value>0)row(plan,name,cents(value));
       }
       if(goal&&cents(goal)<monthCap)row(plan,'Objetivo',cents(goal));
       node(plan,'small','','Sin asignar cubre gastos sin partida propia. Es parte del tope, no efectivo disponible.');
-      node(body,'h2','','Compromisos de '+month);
+      node(area,'h2','','Compromisos de '+month);
       const fixed=outlook?.fixed;
       if(fixed){
         const bills=panel('Gastos fijos',money(total(fixed)),'Fuera del tope variable');
@@ -425,7 +476,7 @@ function showWallet(root,weeks,date,reload,saveWeek){
         row(subs,'Resto del tope',sub-total(stream));
         node(subs,'small','','Renovaciones por confirmar.');
       }else node(subs,'small','','Incluye streaming y servicios digitales. Desglose pendiente de confirmar.');
-      node(body,'h2','','Salud financiera');
+      node(area,'h2','','Salud financiera');
       if(fixed&&Number.isFinite(outlook.income)){
         const income=cents(outlook.income);
         const box=panel('Margen antes de deudas',money(income-total(fixed)-monthCap),'Proyección de '+month);
@@ -463,11 +514,13 @@ function showWallet(root,weeks,date,reload,saveWeek){
     }
 
     for(const c of coverage){
-      const label=c.kind==='bars'?'Bares':c.kind==='delivery'?'Delivery':names[c.kind];
-      const box=node(actions,'details','wallet-side');
+      // The flexible cards already explain fixed coverage. Keep only choices here.
+      if(typeof c.kind!=='string'&&!classic&&!closed)continue;
+      const label=labelFor(c.kind);
+      const box=node(settings,'details','wallet-side');
       const breakdown=c.sources.map(s=>names[s.i]+' '+money(s.cents));
       if(c.rest)breakdown.push('Sin cubrir '+money(c.rest));
-      node(box,'summary','',label+' · '+money(c.amount)+' · Ver de dónde sale');
+      node(box,'summary','',label+' · '+money(c.amount)+' · De qué categoría sale');
       node(box,'p','',breakdown.join(' · '));
 
       charges(box,c.kind==='bars'?w.bars:w.items[c.kind==='delivery'?2:c.kind].visits);
@@ -493,7 +546,8 @@ function showWallet(root,weeks,date,reload,saveWeek){
         }
       }
     }
-    if(!classic&&body.querySelector('.w-mode'))extras.append(body.querySelector('.w-mode'));
+    if(!classic&&body.querySelector('.w-mode'))settings.append(body.querySelector('.w-mode'));
+    settings.hidden=settings.childElementCount<2;
     const rules=node(extras,'details','w-rules');
     node(rules,'summary','','Cómo funciona la cartera');
     node(rules,'small','w-foot','Puedes usar los cupones en cualquier orden. El sobrante de cada semana se suma al ahorro acumulado y los excesos lo reducen. La semana siguiente empieza con su propio presupuesto.');

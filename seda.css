@@ -160,3 +160,19 @@ body,button,input,select,textarea,#coupons .w-ticket span{font-family:var(--book
 #coupons .move-preview button:not(.fund){background:var(--wine);color:white}
 #coupons .wallet-actions .charge summary{padding:9px 0}
 #coupons .wallet-actions .charge{padding:3px 0}
+
+/* Category coupons: one readable total, then where the budget went. */
+#coupons .w-pace{font-size:15px;font-weight:600}
+#coupons .stack details.w-expand.w-bars{background:#e2d8f3;color:#35264f}
+#coupons .stack .w-split{grid-column:1/-1;order:1;display:flex;gap:2px;height:8px;border-radius:8px;overflow:hidden;margin-bottom:14px}
+.w-split i{background:currentColor;min-width:3px;flex:1 1 0}
+.w-split .own{opacity:.75}
+.w-split .lent{opacity:.38}
+.w-split .free{background:#fffaf0}
+#coupons .stack .w-head:has(.w-split){padding-bottom:0}
+.w-sum{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+.pass-content .w-sum b{white-space:nowrap;color:inherit}
+.pass-content .w-visits{margin:8px 0}
+#coupons .month-plan>summary small{font-weight:450;margin:3px 0 0}
+#coupons .month-plan h2{font-size:19px}
+#coupons .week-settings .wallet-side,#coupons .month-plan .wallet-side{padding:0;border-radius:0;border-top:1px solid var(--line);margin:0;background:none}
