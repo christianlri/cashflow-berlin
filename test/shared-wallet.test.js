@@ -26,7 +26,7 @@ test('shared weekly revisions preserve funding and reject a stale device at writ
   assert.equal(view.groups[1].values.length,4);
   assert.equal(view.groups[1].cap,14300);
   assert.equal(view.left,27500);
-  assert.deepEqual(weeks[1].swaps,{});
+  assert.deepEqual(weeks[0].swaps,{});
 });
 test('reject invalid tickets, counts and closed weeks before writing',async()=>{
   for(const delta of [{start:'2026-11-11'},{swaps:{'0-999':1}},{counts:{1:13}},{swaps:{'0-0':9}}])

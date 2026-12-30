@@ -9,7 +9,9 @@ test('wallet covers every day and preserves each monthly allocation to the cent'
  const weeks=coupons([{category:'Transport',day:'2027-01-30',eur:-3}],'2027-04-30',settings);
  for(const [month,caps] of Object.entries(months)){
    const ws=weeks.filter(w=>w.start.startsWith(month));
-   let day=new Date(month+'-01');
+   // The New Year week holds January 1–3 after its December coupons.
+   const joined=month==='2027-01'?weeks[0]:null;
+   let day=new Date(joined?'2027-01-04':month+'-01');
    for(const w of ws){
      assert.equal(w.start,day.toISOString().slice(0,10));
      assert.ok(w.end.startsWith(month));
@@ -20,8 +22,9 @@ test('wallet covers every day and preserves each monthly allocation to the cent'
      assert.equal(w.mobility.length,month==='2027-01'?1:0);
    }
    assert.equal(day.getUTCDate(),1);
+   if(joined)assert.deepEqual([joined.start,joined.end],['2026-12-28','2027-01-03']);
    for(const [i,key] of ['Supermercado','Restaurantes','Delivery'].entries())
-     assert.equal(ws.flatMap(w=>w.items[i].values).reduce((a,v)=>a+Math.round(v*100),0),Math.round(caps[key]*100));
+     assert.equal([...(joined?.items[i].values.slice([3,1,0][i])||[]),...ws.flatMap(w=>w.items[i].values)].reduce((a,v)=>a+Math.round(v*100),0),Math.round(caps[key]*100));
  }
 });
 test('shared purchases count once and keep their original category',()=>{

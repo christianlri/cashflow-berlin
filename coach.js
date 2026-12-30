@@ -227,7 +227,7 @@ function impact(parent,items,verified=false){
         /delivery|uber eats|wolt/i.test(x.expenseDetail+' '+x.merchant)?2:
         /restaurantes|comida rápida|cafeterías|kfc|mostro|five guys/i.test(x.expenseDetail+' '+x.merchant)?1:-1:-1;
       if(group<0){
-        if(w.ceiling&&!x.trip&&!data.travel?.[x.date])other+=cents;else skipped++;
+        if(w.ceiling&&x.date<'2027-01-01'&&!x.trip&&!data.travel?.[x.date])other+=cents;else skipped++;
         continue;
       }
       simulated.items[group].spent+=cents;
@@ -235,7 +235,7 @@ function impact(parent,items,verified=false){
     }
     const a=amountsFor(w,snapshot.date),b=amountsFor(simulated,snapshot.date);
     const box=el('div','',parent);if(verified)box.className='changes';
-    el('strong',(verified?'Vista previa':'Estimación sin guardar')+' · '+w.start.slice(8)+'–'+w.end.slice(8)+'/'+w.end.slice(5,7),box);
+    el('strong',(verified?'Vista previa':'Estimación sin guardar')+' · '+w.start.slice(8)+(w.start.slice(5,7)===w.end.slice(5,7)?'':'/'+w.start.slice(5,7))+'–'+w.end.slice(8)+'/'+w.end.slice(5,7),box);
     if(subscriptions)el('p','Suscripciones · '+euro(subscriptions/100),box);
     if(other)el('p','Otros gastos · '+euro(other/100),box);
     if(rides){

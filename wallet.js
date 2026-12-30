@@ -376,9 +376,9 @@ function showWallet(root,weeks,date,reload,saveWeek){
         charges(box,rows);
       }
     }
-    // December has its own short envelope. Preview January separately.
-    const period=dec?weeks.find(x=>x.start==='2027-01-01'):w;
-    if(period?.monthCap)drawMonth(period,dec);
+    // The New Year week starts in December. Any January week carries that month's budget.
+    const period=dec?weeks.find(x=>x.start.startsWith('2027-01')):w;
+    if(period?.monthCap)drawMonth(period,dec&&date<'2027-01-01');
     function drawMonth(period,preview){
       const {monthCap,monthLimits={},goal,outlook}=period;
       const month=new Intl.DateTimeFormat('es',{month:'long',timeZone:'UTC'}).format(new Date(period.start));
@@ -498,7 +498,7 @@ function showWallet(root,weeks,date,reload,saveWeek){
     node(rules,'summary','','Cómo funciona la cartera');
     node(rules,'small','w-foot','Puedes usar los cupones en cualquier orden. El sobrante de cada semana se suma al ahorro acumulado y los excesos lo reducen. La semana siguiente empieza con su propio presupuesto.');
     node(rules,'small','w-foot','En el reparto flexible se resta el gasto real, incluidos pendientes. En la vista original se cuenta una visita por comercio, tarjeta, categoría y día. Se usa el cupón más pequeño que cubra la compra o el mayor si ninguno alcanza. El ahorro es presupuesto sin gastar. El cierre se recalcula si llegan cargos atrasados.');
-    if(w.start==='2026-12-28')node(rules,'small','w-foot','La cena de madrugada ya se descontó al definir los 132 €.');
+    if(w.start==='2026-12-28')node(rules,'small','w-foot','La cena de madrugada ya se descontó al definir los 132 € del 28 al 31 de diciembre. A ese importe se suman los cupones del 1 al 3 de enero.');
   }
   select.onchange=draw;draw();
 }
