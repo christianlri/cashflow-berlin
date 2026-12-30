@@ -16,7 +16,8 @@ function selectedRows(items,checks,selection,plan,existing){
     if(!c||indices.has(index)||c.token!==token||c.state!==state)throw Error('review');
     indices.add(index);
     let x=items[index];
-    if((state==='conflict'||state==='duplicate')&&ids.has(x.id)){
+    // Identical rows in one batch can all be in review and share an id.
+    if(['review','conflict','duplicate'].includes(state)&&ids.has(x.id)){
       const reference='extra-'+sha([x.id,token,index].join(':')).slice(0,24);
       const {id,eur,trip,...input}=x;
       x=normalize({...input,reference},plan);
