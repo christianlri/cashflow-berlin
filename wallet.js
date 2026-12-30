@@ -1,5 +1,25 @@
 'use strict';
 // Amounts stay in cents. Treat category swaps as shared weekly preferences, never a bank edit.
+// A Berlin day is a budget period, not a financial category.
+function berlinCategory(x){
+  const rules=[
+    [/bares|bierhaus|castle pub|irish pub|kilkenny|waterhuis|\bpubs?\b/i,'Bares'],
+    [/supermercado|groceries|asia[- ]mekong|biomarkt|supermarket|kaufland|rewe|lidl|aldi|franprix|monoprix|albert heijn/i,'Supermercado'],
+    [/uber eats|wolt|deliveroo|delivery/i,'Delivery'],
+    [/micromovilidad|transporte|\b(transport|lime|bvg|uber|bolt|taxi|navigo)\b/i,'Transporte variable'],
+    [/suscripci[oó]n|subscription|icloud|spotify|netflix|elevenlabs|amazon prime|prime video/i,'Suscripciones'],
+    [/cafeter[ií]a|restaurante|comida r[aá]pida|starbucks|mcdonald|kfc|burger|kuchi|mostro|chartier|\bfood\b/i,'Restaurantes'],
+    [/farmacia|apotheke|salud|health/i,'Salud y seguros'],
+    [/entretenimiento|entertainment/i,'Entretenimiento'],
+    [/ropa|clothing|zara|uniqlo|zalando/i,'Ropa'],
+    [/urban sports|deporte/i,'Deporte'],
+    [/amazon|temu|compras online/i,'Compras online']
+  ];
+  for(const field of [x.expenseDetail,x.merchant,x.expenseGroup,x.kind]){
+    const match=rules.find(([re])=>re.test(field||''));
+    if(match)return match[1];
+  }
+}
 function walletSide(r){
   if(r.category==='Trip')return '';
   if([r.category,r.subcategory,r.detail,r.expenseGroup].some(x=>/^(subscription(s)?|suscripci[oó]n(es)?)$/i.test(x||''))||/^(icloud\+?|apple music|apple one)$/i.test(r.commerce||''))return 'subscription';
@@ -84,7 +104,7 @@ function prefs(key){
 function amountsFor(w,date){
   return flexible(w,date,w.swaps,w.counts);
 }
-if(typeof module!=='undefined')module.exports={allocateWeek,flexible,transportBalance,walletSide,transportMonth};
+if(typeof module!=='undefined')module.exports={allocateWeek,flexible,transportBalance,walletSide,transportMonth,berlinCategory};
 function showWallet(root,weeks,date,reload,saveWeek){
   const names=['Supermercado','Restaurantes','Delivery'];
   const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('es',{day:'numeric',month:'short'});

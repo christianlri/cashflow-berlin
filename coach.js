@@ -329,22 +329,21 @@ function entry(x={},parent=by('entries')){
   if(!city.value)setCity();
   function choices(){
     const d=dateField.value,parts=data.trip?.[d]?.[1];
-    const list=parts?[...Object.keys(parts),'Viaje']:data.travel[d]?['Viaje']:data.berlin[d]?['Berlín']:Object.keys(data.limits[d.slice(0,7)]||{});
+    const list=parts?[...Object.keys(parts),'Viaje']:data.travel[d]?['Viaje']:data.berlin[d]?data.berlinCategories:Object.keys(data.limits[d.slice(0,7)]||{});
     category.replaceChildren(new Option('Elige una partida',''));
     for(const k of list) category.add(new Option(k==='Viaje'?'Otros del viaje':k,k));
     const name=merchant.value.toLowerCase().trim();
     const history=data.history?.find(h=>h.merchant===name)?.category;
     const types={Food:'Restaurantes',Groceries:'Supermercado',Delivery:'Delivery',Transport:'Transporte variable',Clothing:'Ropa',Entertainment:'Entretenimiento',Subscription:'Suscripciones',Health:'Salud y seguros',Housing:'Hogar','Non Food Groceries':'Hogar','Online Shopping':'Compras online'};
-    const rules=[[/wolt|uber eats|deliveroo/,'Delivery'],[/albert heijn|rewe|kaufland|lidl|aldi|franprix|monoprix/,'Supermercado'],[/waterhuis|kilkenny|irish pub/,'Bares'],[/uber|bvg|lime|navigo/,'Transporte variable'],[/kfc|burger|kuchi|mostro|starbucks|chartier|mcdonald/,'Restaurantes'],[/zara|uniqlo|zalando/,'Ropa'],[/urban sports/,'Deporte'],[/amazon|temu/,'Compras online']];
-    const predicted=rules.find(([re])=>re.test(name))?.[1]||types[history]||types[x.kind];
+    const predicted=berlinCategory({...x,merchant:name,expenseDetail:detail.value,expenseGroup:group.value})||types[history]||types[x.kind];
     const match=parts&&list.find(k=>k!=='Viaje'&&(name.includes(k.toLowerCase())||k.toLowerCase().split(' ').some(w=>w.length>=5&&name.includes(w))||(predicted==='Supermercado'&&k.startsWith('Supermercado'))||(/locker|bounce|stow your bags/.test(name)&&k.startsWith('Consigna'))));
-    const value=(x.category&&x.category!=='Viaje'?x.category:null)||(parts?(match||(name?'Viaje':'')):predicted);
+    const value=(x.category&&!['Viaje','Berlín'].includes(x.category)?x.category:null)||(parts?(match||(name?'Viaje':'')):predicted);
     category.value=list.includes(value)?value:list.length===1?list[0]:'';
     hint.textContent=!list.length?'Sin presupuesto para esta fecha. Revisa el día.':!category.value?'Revisa la partida antes de continuar.':category.value==='Viaje'?'Sin coincidencia. El gasto descontará del total del viaje.':'Partida propuesta. Puedes cambiarla.';
   }
   choices();dateField.onchange=()=>{setCity();choices()};
   merchant.oninput=()=>{group.value=detail.value='';x.category='';x.kind='';choices()};
-  category.onchange=()=>{hint.textContent='Partida elegida manualmente.'};
+  category.onchange=()=>{if(!data.travel[dateField.value]){group.value='';detail.value=''}hint.textContent='Partida elegida manualmente.'};
   const amount=field('amount','Importe del gasto',purchaseAmount(x.amount)||x.amount);
   amount.inputMode='decimal';amount.placeholder='12,77';amount.autocomplete='off';
   amount.onblur=()=>{
