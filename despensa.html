@@ -249,8 +249,10 @@ async function handlePDF(file) {
     }
 
     // Parse store info from text
-    const dateMatch    = fullText.match(/(\d{2}\.\d{2}\.\d{4})/);
-    const timeMatch    = fullText.match(/(\d{2}:\d{2})/);
+    // Kaufland prints the year with two digits: "Datum:26.10.26 Zeit: 18:24:04".
+    const shortStamp   = fullText.match(/Datum:?\s*(\d{2}\.\d{2}\.)(\d{2})(?!\d)\s*Zeit:?\s*(\d{2}:\d{2})/);
+    const dateMatch    = shortStamp ? [null, `${shortStamp[1]}20${shortStamp[2]}`] : fullText.match(/(\d{2}\.\d{2}\.\d{4})/);
+    const timeMatch    = shortStamp ? [shortStamp[3]] : fullText.match(/(\d{2}:\d{2})/);
     const storeMatch   = fullText.match(/REWE|Kaufland|Lidl|Aldi|Edeka/i);
     const addressMatch = fullText.match(/([A-Za-zÄÖÜäöüß\-\s]+\d+[\/\s]*[A-Za-z\s]*\d{5}\s*Berlin)/i);
 
