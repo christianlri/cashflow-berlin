@@ -211,24 +211,40 @@ function impact(parent,items,verified=false){
     const rows=items.filter(x=>x.date>=w.start&&x.date<=w.end);
     if(!rows.length)continue;
     const simulated=JSON.parse(JSON.stringify(w));
-    let skipped=0,total=0;
+    let skipped=0,total=0,rides=0,other=0;
     for(const x of rows){
       const amount=x.eur??(x.currency==='EUR'?Number(x.amount):0);
       if(!Number.isFinite(amount)||amount<=0){skipped++;continue}
+      const cents=Math.round(amount*100);
+      const side=walletSide({category:x.trip||data.travel?.[x.date]?'Trip':x.category,subcategory:x.category,detail:x.expenseDetail,commerce:x.merchant});
+      if(side==='mobility'){rides+=cents;continue}
+      if(side==='bars'){(simulated.bars??=[]).push({cents});total+=cents;continue}
       const i=labels.indexOf(x.category);
       const group=i>=0?i:['Berlín','Other','Food'].includes(x.category)?
         /supermercado|rewe|kaufland|lidl|aldi/i.test(x.expenseDetail+' '+x.merchant)?0:
         /delivery|uber eats|wolt/i.test(x.expenseDetail+' '+x.merchant)?2:
         /restaurantes|comida rápida|cafeterías|kfc|mostro|five guys/i.test(x.expenseDetail+' '+x.merchant)?1:-1:-1;
-      if(group<0){skipped++;continue}
-      const cents=Math.round(amount*100);
+      if(group<0){
+        if(w.ceiling&&!x.trip&&!data.travel?.[x.date])other+=cents;else skipped++;
+        continue;
+      }
       simulated.items[group].spent+=cents;
       total+=cents;
     }
     const a=amountsFor(w,snapshot.date),b=amountsFor(simulated,snapshot.date);
     const box=el('div','',parent);if(verified)box.className='changes';
     el('strong',(verified?'Vista previa':'Estimación sin guardar')+' · '+w.start.slice(8)+'–'+w.end.slice(8)+'/'+w.end.slice(5,7),box);
+    if(rides||other){
+      const t=transportBalance(w);
+      if(rides)el('p','Movilidad · '+euro(rides/100),box);
+      if(t.left!=null)el('p',(w.ceiling?'Movilidad y otros':'Movilidad de enero')+' · '+euro(t.left/100)+' → '+euro((t.left-rides-other)/100),box);
+    }
     if(total){
+      for(const c of b.coverage){
+        if(typeof c.kind!=='string')continue;
+        el('p',(c.kind==='bars'?'Bares':'Delivery')+' · '+c.sources.map(s=>labels[s.i]+' '+euro(s.cents/100)).concat(c.rest?['Sin cubrir '+euro(c.rest/100)]:[]).join(' + '),box);
+        if(verified&&w.funding?.[c.kind]==null)el('small','Puedes elegir la prioridad en la cartera al guardar.',box);
+      }
       el('p','Disponible '+euro(a.left/100)+' → '+euro(b.left/100),box);
       for(const g of b.groups){
         if(a.groups[g.i].available===g.available&&w.items[g.i].spent===simulated.items[g.i].spent)continue;
@@ -745,7 +761,7 @@ async function refreshCoupons(){
     const {weeks,date}=await call('coupons');
     if(seq!==couponRequest)return;
     const before=root.querySelector('.w-total')?.textContent;
-    snapshot={weeks,date};estimate();showWallet(root,weeks,date,refreshCoupons);
+    snapshot={weeks,date};estimate();showWallet(root,weeks,date,refreshCoupons,(start,kind,source)=>call('fundWeek',{start,kind,source}));
     const total=root.querySelector('.w-total');
     if(before&&total&&before!==total.textContent)total.classList.add('changed');
   }catch{

@@ -1,5 +1,21 @@
 'use strict';
 // Amounts stay in cents. Treat category swaps as a local preference, never a bank edit.
+function walletSide(r){
+  if(r.category==='Trip'||r.category==='Delivery'||/uber\s*eats/i.test(r.commerce))return '';
+  if(/abono|suscrip|deutschlandticket/i.test([r.subcategory,r.detail,r.commerce].join(' ')))return '';
+  const label=[r.subcategory,r.detail,r.commerce].join(' ');
+  if(/\b(bares?|pubs?|bierhaus|kilkenny)\b/i.test(label))return 'bars';
+  if(/\b(lime|micromovilidad|transporte variable|uber(?!\s*eats)|taxi|bolt)\b/i.test(label)||r.category==='Transport')return 'mobility';
+  return '';
+}
+const sumCharges=rows=>(rows||[]).reduce((sum,r)=>sum+r.cents,0);
+function transportBalance(w){
+  const spent=sumCharges(w.mobility);
+  const dec=w.start==='2026-12-28';
+  const cap=dec?(w.ceiling>0?w.ceiling-13200-1818:null):w.transportCap;
+  const other=sumCharges(w.other);
+  return {cap,spent,other,left:cap==null?null:cap-spent-other};
+}
 function allocateWeek(w,date,swaps={}){
   const closed=date>w.end;
   const passes=w.items.flatMap((x,i)=>x.values.map((v,j)=>{
@@ -16,7 +32,7 @@ function allocateWeek(w,date,swaps={}){
     }
   });
   const cap=passes.reduce((s,p)=>s+p.value,0);
-  const spent=w.items.reduce((s,x)=>s+x.spent,0);
+  const spent=w.items.reduce((s,x)=>s+x.spent,0)+sumCharges(w.bars);
   const left=cap-spent;
   const open=closed?[]:passes.filter(p=>!p.visit);
   const reserve=left-open.reduce((s,p)=>s+p.value,0);
@@ -31,12 +47,24 @@ function flexible(w,date,swaps={},counts={}){
     const remaining=cap-item.spent;
     return {i,tickets,cap,remaining,available:Math.max(0,remaining)};
   });
-  // Cover overspending from the largest remaining envelopes first.
-  let short=groups.reduce((n,g)=>n+Math.max(0,-g.remaining),0);
-  for(const g of [...groups].sort((a,b)=>b.available-a.available)){
-    const take=Math.min(short,g.available);
-    short-=take;g.available-=take;
+  // The actual category never changes. Track every cent of the proposed coverage.
+  const coverage=[];
+  function cover(kind,amount,first){
+    if(!amount)return;
+    const sources=[],order=[...groups].sort((a,b)=>b.available-a.available);
+    if(first===0||first===1)order.sort((a,b)=>Number(b.i===first)-Number(a.i===first));
+    let rest=amount;
+    for(const g of order){
+      const take=Math.min(rest,g.available);
+      if(take)sources.push({i:g.i,cents:take});
+      rest-=take;g.available-=take;
+    }
+    coverage.push({kind,amount,sources,rest});
   }
+  const requests={bars:sumCharges(w.bars),delivery:Math.max(0,-groups[2].remaining)};
+  const order=w.funding?.delivery!=null&&w.funding?.bars==null?['delivery','bars']:['bars','delivery'];
+  for(const kind of order)cover(kind,requests[kind],w.funding?.[kind]??1);
+  for(const g of groups.slice(0,2))cover(g.i,Math.max(0,-g.remaining));
   for(const g of groups){
     const n=counts[g.i];
     const suggested=g.cap?Math.ceil(g.available*g.tickets.length/g.cap):0;
@@ -44,7 +72,7 @@ function flexible(w,date,swaps={},counts={}){
     g.values=g.available===g.cap&&!n?g.tickets.map(p=>p.value):
       Array.from({length:count},(_,i)=>Math.floor(g.available/count)+(i<g.available%count?1:0));
   }
-  return {...base,groups};
+  return {...base,groups,coverage};
 }
 function prefs(key){
   try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}
@@ -53,8 +81,8 @@ function amountsFor(w,date){
   const key='wallet:'+w.start;
   return flexible(w,date,prefs(key),prefs(key+':counts'));
 }
-if(typeof module!=='undefined')module.exports={allocateWeek,flexible};
-function showWallet(root,weeks,date,reload){
+if(typeof module!=='undefined')module.exports={allocateWeek,flexible,transportBalance,walletSide};
+function showWallet(root,weeks,date,reload,fund){
   const names=['Supermercado','Restaurantes','Delivery'];
   const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('es',{day:'numeric',month:'short'});
   const money=n=>(n/100).toLocaleString('es-ES',{style:'currency',currency:'EUR',minimumFractionDigits:2});
@@ -89,7 +117,7 @@ function showWallet(root,weeks,date,reload){
     const hero=node(body,'div','w-hero');
     node(hero,'div','w-caption',left<0?'Exceso':closed?'Ahorro al cierre':future?'Previsión':'Disponible para ambos');
     node(hero,'div','w-total'+(left%100?' long':''),money(Math.abs(left)));
-    node(hero,'div','w-spent',money(spent)+' de '+money(cap)+' usados en alimentación');
+    node(hero,'div','w-spent',money(spent)+' de '+money(cap)+' usados en comida y bares');
     const meter=node(hero,'div','meter');
     const bar=node(meter,'progress','');
     node(meter,'span','',cap?Math.round(spent*100/cap)+'%':'—');bar.max=cap;bar.value=spent;bar.setAttribute('aria-label','Presupuesto utilizado');
@@ -192,7 +220,7 @@ function showWallet(root,weeks,date,reload){
       const head=node(card,'div','w-head');
       node(head,'span','w-icon',['I','II','III'][i]);
       node(head,'span','',names[i]);
-      node(head,'span','w-count',list.length?(closed?list.filter(p=>p.visit).length+' usados en alimentación':open.filter(p=>p.group===i).length+' de '+list.length):'Sin cupones');
+      node(head,'span','w-count',list.length?(closed?list.filter(p=>p.visit).length+' usados en comida y bares':open.filter(p=>p.group===i).length+' de '+list.length):'Sin cupones');
       const grid=node(card,'div','w-grid');
       const detail=node(card,'div','w-detail');
       for(const p of list){
@@ -223,6 +251,51 @@ function showWallet(root,weeks,date,reload){
       }
       for(const v of extra.filter(x=>x.group===i))node(detail,'div','w-extra','Sin cupón · '+v.name+' · '+money(v.cents));
     }
+    }
+    const transport=transportBalance(w);
+    const charges=(parent,rows)=>{
+      for(const row of rows||[])node(parent,'div','charge',fmt(row.day)+' · '+row.name+' · '+(row.card||'')+' · '+money(row.cents));
+    };
+    const movement=node(body,'details','wallet-side');
+    const dec=w.start==='2026-12-28';
+    node(movement,'summary','',(dec?'Movilidad y otros · 28–31 dic':'Movilidad · enero')+' · '+(transport.left==null?money(transport.spent)+' usados':transport.left<0?'Exceso '+money(-transport.left):money(transport.left)+' restantes'));
+    node(movement,'p','','Transporte variable · '+money(transport.spent));
+    charges(movement,w.mobility);
+    if(dec){
+      node(movement,'p','','Otros · '+money(transport.other));
+      charges(movement,w.other);
+      node(movement,'small','','Bolsa estimada con los topes diarios menos 132 € de comida y 18,18 € de la cena ya prevista. No es saldo de tarjeta.');
+    }else node(movement,'small','','80 € para todo enero. Se muestra el mismo saldo en todas las semanas.');
+    const {coverage}=amountsFor(w,date);
+    for(const c of coverage){
+      const label=c.kind==='bars'?'Bares':c.kind==='delivery'?'Delivery':names[c.kind];
+      const box=node(body,'details','wallet-side');
+      const breakdown=c.sources.map(s=>names[s.i]+' '+money(s.cents));
+      if(c.rest)breakdown.push('Sin cubrir '+money(c.rest));
+      node(box,'summary','',label+' · '+money(c.amount)+' · Ver reparto');
+      node(box,'p','',breakdown.join(' · '));
+      if(!closed&&typeof c.kind==='string')box.open=true;
+      charges(box,c.kind==='bars'?w.bars:w.items[c.kind==='delivery'?2:c.kind].visits);
+      if(!closed&&typeof c.kind==='string'){
+        const chosen=w.funding?.[c.kind];
+        const status=node(box,'small','',chosen==null?'¿Qué cupón usamos primero esta semana? El reparto es provisional hasta que elijas.':'Prioridad compartida · '+names[chosen]);
+        status.setAttribute('role','status');
+        for(const i of [1,0]){
+          const pick=button(box,'fund',names[i],async()=>{
+            const buttons=box.querySelectorAll('button');
+            buttons.forEach(b=>b.disabled=true);
+            try{
+              await fund(w.start,c.kind,i);
+              w.funding={...w.funding,[c.kind]:i};
+              draw();
+            }catch{
+              status.textContent='No se pudo confirmar. Actualiza el saldo antes de reintentar.';
+              buttons.forEach(b=>b.disabled=false);
+            }
+          });
+          pick.setAttribute('aria-pressed',String(i===chosen));
+        }
+      }
     }
     if(!classic&&body.querySelector('.w-mode'))extras.append(body.querySelector('.w-mode'));
     const rules=node(extras,'details','w-rules');

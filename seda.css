@@ -105,3 +105,11 @@ h1{margin-bottom:18px}
 #write #mic{flex:1}
 #write #discard{width:auto}
 #write small{font-size:12px}
+.wallet-side{margin:12px 0;background:#ffffffa8;padding:0 15px;border-radius:17px}
+.wallet-side summary{padding:15px 0;cursor:pointer;font-weight:600}
+.wallet-side[open]{padding-bottom:14px}
+.wallet-side p{margin:5px 0;font-weight:600}
+.wallet-side .charge{font-size:13px;border-top:1px solid var(--line);padding:8px 0}
+.wallet-side small{display:block;color:#624353;margin:8px 0}
+#coupons .wallet-side .fund{background:#f2dfea;color:var(--wine);font-size:14px;margin:4px;padding:12px}
+#coupons .wallet-side .fund[aria-pressed=true]{background:var(--wine);color:white}

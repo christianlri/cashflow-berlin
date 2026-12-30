@@ -58,3 +58,25 @@ test('Reconocer comercios de Berlín en el dictado',()=>{
  const {fixStores}=require('../lib/coach-reader');
  assert.equal(fixStores('Coflan, Rebe, Reve, Rebecca'),'Kaufland, REWE, REWE, Rebecca');
 });
+test('Lime y bares conservan cada cargo y respetan el tope de diciembre',()=>{
+ const day='2026-12-29';
+ const buy=(commerce,category,detail,n)=>({day,commerce,category,detail,eur:-n,card:'Amex'});
+ const list=[buy('Lime','Transport','Lime',.99),buy('Lime German','Other','Micromovilidad',1.50),
+ buy('Otro','Other','Otro',10),buy('Test Pub','Other','Bares y Pubs',32),buy('Test','Other','Bares',10),
+ buy('REWE','Groceries','',50),buy('Wolt','Other','Delivery',12),...Array(4).fill(buy('Lime','Transport','',1.50))];
+ const w=coupons(list,day,{berlin:Object.fromEntries([28,29,30,31].map(d=>['2026-12-'+d,48.39]))})[0];
+ const {flexible,transportBalance}=require('../wallet');
+ assert.deepEqual(transportBalance(w),{cap:4338,spent:849,other:1000,left:2489});
+ const result=flexible(w,day);
+ assert.equal(result.left,2800);
+ assert.deepEqual(result.coverage[0].sources,[{i:1,cents:3800},{i:0,cents:400}]);
+ w.funding={bars:0,delivery:0};
+ assert.equal(flexible(w,day).groups[1].available,2800);
+ assert.equal(flexible(w,day).left,2800);
+});
+test('Movilidad comparte el tope mensual y excluye viajes y abonos',()=>{
+ const rows=['Lime','BVG abono','Uber Eats'].map(commerce=>({...row,category:'Transport',commerce}));
+ const weeks=coupons([...rows,{...rows[0],category:'Trip'}],'2027-01-07');
+ const {transportBalance}=require('../wallet');
+ for(const w of weeks.slice(1))assert.equal(transportBalance(w).left,6775);
+});

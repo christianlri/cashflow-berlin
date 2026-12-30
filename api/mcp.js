@@ -31,7 +31,12 @@ function selectedRows(items,checks,selection,plan,existing){
 async function action(plan,name,args){
   if(name==='manual')return {manual:plan.manual};
   const date=today();
-  if(name==='coupons')return store.coupons(date);
+  if(name==='coupons')return store.coupons(date,plan);
+  if(name==='fundWeek'){
+    const {start,kind,source}=z.object({start:z.iso.date(),kind:z.enum(['bars','delivery']),source:z.union([z.literal(0),z.literal(1)])}).strict().parse(args);
+    await store.fundWeek(start,kind,source);
+    return {saved:true};
+  }
   if(name==='describe')return require('../lib/coach-reader').describe(args,plan,date);
   if(name==='scan')return require('../lib/coach-reader').extract(args,date);
   let rows=await store.ledger();
