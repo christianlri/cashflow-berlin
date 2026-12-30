@@ -1,0 +1,28 @@
+api/mcp.js
+  h_b75b819e3375c7 35-40,101-104
+coach.html
+  h_b75b819e3375c7 20,95
+coach.js
+  h_b75b819e3375c7 764-769,779-798
+lib/coach-store.js
+  h_b75b819e3375c7 61-83,89
+lib/coupons.js
+  h_b75b819e3375c7 105
+seda.css
+  h_b75b819e3375c7 146-162
+test/shared-wallet.test.js
+  h_b75b819e3375c7 1-35
+wallet.js
+  h_b75b819e3375c7 2,81,84,112-136,146,153-222,229-230,234,252-254,256-264,294-297,299,302,305,336,345,426,429,432,434,438,441-452
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "df59cfcc107d5494dc2f1f9e74fd4bb65ad49050",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
