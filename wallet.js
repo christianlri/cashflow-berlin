@@ -31,7 +31,7 @@ function walletSide(r){
   return '';
 }
 const sumCharges=rows=>(rows||[]).reduce((sum,r)=>sum+r.cents,0);
-// Only transport starts early. All other allocations retain calendar boundaries.
+// Transport and bars start early. All other allocations retain calendar boundaries.
 function transportMonth(day){
   return day>='2026-12-28'&&day<'2027-01-01'?'2027-01':day.slice(0,7);
 }
@@ -39,6 +39,13 @@ function transportBalance(w){
   const spent=sumCharges(w.mobility);
   const cap=w.transportCap;
   return {cap,spent,left:cap==null?null:cap-spent};
+}
+// Bars share one balance across the period. Earlier purchases use it first and
+// only the excess reaches the weekly food coupons.
+function barsBalance(w){
+  const cap=w.barsCap||0,week=sumCharges(w.bars),before=w.barsBefore||0;
+  const spent=before+week+(w.barsAfter||0);
+  return {cap,spent,left:cap-spent,covered:Math.min(week,Math.max(0,cap-before))};
 }
 function allocateWeek(w,date,swaps={}){
   const closed=date>w.end;
@@ -55,7 +62,7 @@ function allocateWeek(w,date,swaps={}){
       else extra.push({...visit,group:i});
     }
   });
-  const cap=passes.reduce((s,p)=>s+p.value,0);
+  const cap=passes.reduce((s,p)=>s+p.value,0)+barsBalance(w).covered;
   const spent=w.items.reduce((s,x)=>s+x.spent,0)+sumCharges(w.bars);
   const left=cap-spent;
   const open=closed?[]:passes.filter(p=>!p.visit);
@@ -85,7 +92,7 @@ function flexible(w,date,swaps={},counts={}){
     }
     coverage.push({kind,amount,sources,rest});
   }
-  const requests={bars:sumCharges(w.bars),delivery:Math.max(0,-groups[2].remaining)};
+  const requests={bars:sumCharges(w.bars)-barsBalance(w).covered,delivery:Math.max(0,-groups[2].remaining)};
   const order=w.funding?.delivery!=null&&w.funding?.bars==null?['delivery','bars']:['bars','delivery'];
   for(const kind of order)cover(kind,requests[kind],w.funding?.[kind]??1);
   for(const g of groups.slice(0,2))cover(g.i,Math.max(0,-g.remaining));
@@ -104,7 +111,7 @@ function prefs(key){
 function amountsFor(w,date){
   return flexible(w,date,w.swaps,w.counts);
 }
-if(typeof module!=='undefined')module.exports={allocateWeek,flexible,transportBalance,walletSide,transportMonth,berlinCategory};
+if(typeof module!=='undefined')module.exports={allocateWeek,flexible,transportBalance,barsBalance,walletSide,transportMonth,berlinCategory};
 function showWallet(root,weeks,date,reload,saveWeek){
   const names=['Supermercado','Restaurantes','Delivery'];
   const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('es',{day:'numeric',month:'short'});
@@ -357,8 +364,9 @@ function showWallet(root,weeks,date,reload,saveWeek){
           if(counts[i])button(detail,'w-auto','Restaurar reparto automático',()=>adjust(0));
         }
       }
-      if(w.bars?.length){
-        const cover=coverage.find(c=>c.kind==='bars');
+      const pub=barsBalance(w);
+      if(w.bars?.length||pub.cap){
+        const cover=coverage.find(c=>c.kind==='bars')||{amount:0,sources:[],rest:0};
         const card=node(stack,'details','w-pass w-expand w-bars');
         const head=node(card,'summary','w-head');
         const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -368,11 +376,20 @@ function showWallet(root,weeks,date,reload,saveWeek){
         icon.append(path);head.append(icon);
         const title=node(head,'span','category','Bares');
         const from=cover.sources.map(s=>names[s.i]).join(' y ');
-        node(title,'small','',from?'Sin cupones propios · cubre '+from:'Sin cupones ni saldo para cubrirlo');
-        node(node(head,'span','w-amount',money(cover.amount)),'small','','Gastado');
+        const over=Math.max(0,-pub.left);
+        node(title,'small','',pub.cap?money(pub.spent)+' de '+money(pub.cap)+(extended?' hasta el 31 ene':' este mes'):from?'Sin cupones propios · cubre '+from:'Sin cupones ni saldo para cubrirlo');
+        node(node(head,'span','w-amount',!pub.cap?money(cover.amount):over?'+'+money(over):money(pub.left)),'small','',!pub.cap?'Gastado':over?'De más':'Quedan');
+        if(pub.cap){
+          const split=node(head,'span','w-split');split.setAttribute('aria-hidden','true');
+          for(const [cls,cents] of [['own',Math.min(pub.spent,pub.cap)],['free',Math.max(0,pub.left)]])
+            if(cents)node(split,'i',cls).style.flexGrow=cents;
+        }
         const detail=node(card,'div','pass-content');
-        const lines=cover.sources.map(s=>['Lo cubrió '+names[s.i],s.cents]);
+        const lines=pub.cap?[['Presupuesto',pub.cap],['Gastos de bares',-pub.spent]]:[];
+        lines.push(...cover.sources.map(s=>['Lo cubrió '+names[s.i],s.cents]));
+        if(pub.cap&&over>cover.amount)lines.push(['Excesos de otras semanas',over-cover.amount]);
         if(cover.rest)lines.push(['Sin cubrir',cover.rest]);
+        if(pub.cap)lines.push(['Quedan',Math.max(0,pub.left)]);
         for(const [label,cents] of lines){
           const line=node(detail,'div','w-sum');
           node(line,'span','',label);node(line,'b','',money(cents));

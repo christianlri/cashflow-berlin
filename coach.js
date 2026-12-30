@@ -243,6 +243,8 @@ function impact(parent,items,verified=false){
       if(rides)el('p','Movilidad · '+euro(rides/100),box);
       if(t.left!=null)el('p','Movilidad del mes'+' · '+euro(t.left/100)+' → '+euro((t.left-rides)/100),box);
     }
+    const pub=barsBalance(w),pubAfter=barsBalance(simulated);
+    if(pub.cap&&pub.spent!==pubAfter.spent)el('p','Saldo de bares · '+euro(pub.left/100)+' → '+euro(pubAfter.left/100),box);
     if(total){
       for(const c of b.coverage){
         if(typeof c.kind!=='string')continue;
