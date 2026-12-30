@@ -1,0 +1,22 @@
+coach.html
+  h_b75b819e3375c7 20,44,54-60,63,65,95
+coach.js
+  h_b75b819e3375c7 5,283-285,367-368,551,632-642,644-707,709-713,715-725,727,729-736,738
+lib/coach-reader.js
+  h_b75b819e3375c7 39
+seda.css
+  h_b75b819e3375c7 93-107
+test/manual.test.js
+  h_b75b819e3375c7 7,23-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "437764ca9fe239863581a38fd2949d08c543df39",
+  "prompts": {},
+  "humans": {
+    "h_b75b819e3375c7": {
+      "author": "Christian La Rosa <christian.larosa28@gmail.com>"
+    }
+  }
+}
