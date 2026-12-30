@@ -2,7 +2,7 @@
 const by=id=>document.getElementById(id);
 let key='',data,staged;
 const sheet=by('composer');
-const titles={choose:'Registrar gasto',write:'Tu nota',scanner:'Subir capturas',review:'Tus compras',confirmation:'Revisar y confirmar',receipt:'Gastos guardados'};
+const titles={choose:'Registrar gasto',write:'Cuéntame tu gasto',scanner:'Subir capturas',review:'Tus compras',confirmation:'Revisar y confirmar',receipt:'Gastos guardados'};
 if(location.hash==='#check')history.replaceState(null,'',location.pathname+location.search);
 let step='choose';
 function panel(name){
@@ -280,9 +280,9 @@ function invalidate(){queueMicrotask(()=>{if(!by('preview').children.length)esti
 function pathFor(r){
   return [r.trip||data.travel?.[r.date]?'Viaje':'',r.city,r.expenseGroup,r.expenseDetail].filter(Boolean).join(' → ');
 }
-function entry(x={}){
-  invalidate();
-  const box=el('fieldset','',by('entries'));
+function entry(x={},parent=by('entries')){
+  if(parent===by('entries'))invalidate();
+  const box=el('fieldset','',parent);
   function field(name,title,value,options,type='text'){
     const label=el('label',title,box),n=el(options?'select':'input','',label);
     n.name=name;if(options)for(const v of options)n.add(new Option(v,v));else n.type=type;
@@ -364,7 +364,8 @@ run('pair',async()=>{
 run('copyDevice',async()=>{await navigator.clipboard.writeText('Vincula mi navegador a Cashflow Berlin. Identificador '+by('fingerprint').textContent);msg('Identificador copiado.')});
 run('checkDevice',async()=>load());
 run('exit',async()=>{sessionStorage.removeItem('pendingPurchases');await call('logout');location.reload()});
-by('manualNote').onclick=by('new').onclick=by('quick').onclick=()=>begin();
+by('manualNote').onclick=()=>begin();
+by('quick').onclick=by('new').onclick=by('typeNote').onclick;
 by('file').onchange=()=>{if(by('file').files.length)by('ocr').click()};
 by('upload').onclick=()=>{by('file').click()};
 msg('Consultando tu presupuesto…');
@@ -547,7 +548,7 @@ async function transcribe(blob){
 }
 by('retryAudio').onclick=()=>{if(failedAudio)transcribe(failedAudio)};
 by('discard').onclick=()=>{
-  stopMic();audioVersion++;failedAudio=null;voiceBusy(false);
+  resetChat();stopMic();audioVersion++;failedAudio=null;voiceBusy(false);
   by('retryAudio').hidden=true;editor.value='';info('Borrador borrado. Vuelve a grabar o escribe.');
 };
 async function startMic(){
@@ -627,42 +628,114 @@ async function wav(blob){
     return new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=no;reader.readAsDataURL(new Blob([bytes]))});
   }finally{await ctx.close()}
 }
-// Narrow shortcut for a single explicit purchase. Leave dates, lists and refunds to the reader.
 function simpleNote(text,date){
-  const match=/^(?:(?:acabamos de gastar|acabo de gastar|gast[eé]|gastamos|pagu[eé]|pagamos)\s+en\s+)?(wolt|rewe|kaufland|lidl|aldi|uber eats|deliveroo|lime)\s+(\d+(?:[.,]\d{1,2})?)\s*(?:euros?|eur|€)\s+(?:(?:desde|con)\s+(?:la\s+)?)?(premia|amex|n26|bcp|efectivo)[.!]?$/i.exec(text);
-  if(!match)return null;
-  const amount=purchaseAmount(match[2]);
-  if(!amount)return null;
-  const account=Array.from(by('accounts').options).find(o=>o.value.toLowerCase()===match[3].toLowerCase())?.value;
-  if(!account)return null;
-  return {items:[{date,merchant:match[1],amount,currency:'EUR',account}]};
+  // Only a single unambiguous purchase. Other messages use the bilingual reader.
+  const raw=text.replace(/\bvolt\b/gi,'Wolt').replace(/\bre[bv]e\b/gi,'REWE').replace(/\bcoflan[d]?\b/gi,'Kaufland')
+    .replace(/^(?:(?:acabamos de gastar|acabo de gastar|gast[eé]|gastamos|pagu[eé]|pagamos)\s+(?:en\s+)?)/i,'');
+  const accountPart=raw.match(/\s+(?:(?:desde|con)\s+(?:la\s+)?)?(premia|amex|n26(?: family)?|bcp|efectivo)[.!]?$/i);
+  const account=accountPart?Array.from(by('accounts').options).find(o=>o.value.toLowerCase()===accountPart[1].toLowerCase())?.value:'';
+  const rest=raw.slice(0,accountPart?.index).trim().replace(/[.!]$/,'');
+  const m=rest.match(/^(?:(\d+(?:[.,]\d{1,2})?)\s*(?:euros?|eur|€)?\s+en\s+)?(wolt|rewe|kaufland|lidl|aldi|uber eats|deliveroo|lime)(?:\s+(\d+(?:[.,]\d{1,2})?)\s*(?:euros?|eur|€)?)?$/i);
+  if(!m||(m[1]&&m[3]))return null;
+  const amount=purchaseAmount(m[1]||m[3]);
+  if((m[1]||m[3])&&!amount)return null;
+  return {items:[{date,merchant:m[2],amount:amount||null,currency:'EUR',account}]};
 }
-by('interpret').onclick=async()=>{
-  const text=by('expenseNote').value.trim();
-  if(text.length>1500){info('Acorta la nota a 1500 caracteres.');return}
-  if(!text){by('expenseNote').focus();info('Escribe el comercio y el importe.');return}
-  by('interpret').disabled=true;by('mic').disabled=true;
-  try{
-    info('Interpretando…');
-    const {items}=simpleNote(text,data.today.date)||await call('describe',{text});
-    if(!items.length){info('No encontré una compra con importe. Añade el comercio y cuánto pagaste.');return}
-    const boxes=items.map(x=>entry({...x,source:'Manual'}));
-    if(by('expenseNote').value.trim()===text)by('expenseNote').value='';
-    const status='Revisa las compras propuestas. Aún no se ha guardado nada.';
-    info(status);msg('');
-    for(const box of boxes){
-      const x=box.elements;
-      if(!x.account.value)x.account.placeholder='Falta la cuenta';
-      const price=purchaseAmount(x.amount.value);
-      if(x.currency.value==='EUR'&&x.date.value===data.today.date&&data.today.city&&items.length===1&&!by('entries').children[1]){
-        const left=data.today.remaining-price;
-        const estimate=el('small','Si es un gasto nuevo, '+(left<0?'superarías el tope en ':'quedarían ')+euro(Math.abs(left))+' hoy.',box);box.addEventListener('input',()=>estimate.remove(),{once:true});
-      }
+const thread=by('thread'),answers=by('answers');
+let pending=[],question=null,context='';
+function resetChat(){
+  pending=[];question=null;context='';
+  thread.replaceChildren();answers.replaceChildren();
+  editor.placeholder='Gasté 12,77 en Wolt con Premia';
+  el('p','¿Qué compraste? Si falta algún dato, te lo pregunto.',thread);
+}
+resetChat();
+function ask(text,choices=[]){
+  el('p',text,thread);
+  answers.replaceChildren();
+  for(const choice of choices){
+    const button=el('button',choice,answers);
+    button.onclick=()=>{editor.value=choice;by('interpret').click()};
+  }
+  editor.placeholder='Escribe tu respuesta…';
+  editor.value='';
+  info('');
+  thread.scrollTop=thread.scrollHeight;
+  by('inside').scrollTop=0;
+}
+function nextQuestion(){
+  for(const row of pending){
+    const name=row.merchant;
+    if(!row.amount)return {row,key:'amount',prompt:'¿Cuánto pagaste en '+name+'?'};
+    const label=name+' · '+row.amount.toFixed(2).replace('.',',')+' '+row.currency;
+    if(!row.account?.trim())return {row,key:'account',prompt:label+' ¿Con qué pagaste?',choices:Array.from(by('accounts').options,o=>o.value)};
+    const fields=entry({...row},document.createDocumentFragment()).elements;
+    if(!fields.category.value){
+      const choices=Array.from(fields.category.options,o=>o.value).filter(Boolean);
+      if(!choices.length)return {row,key:'date',prompt:label+' queda fuera del plan. ¿Qué fecha fue? Escribe AAAA-MM-DD.'};
+      return {row,key:'category',prompt:label+' ¿En qué categoría lo contamos?',choices};
     }
-    reviewDraft();
-    if(draftRows().every(x=>x.account.trim()&&x.merchant.trim()&&x.category&&x.date&&x.amount>0))by('quote').click();
+  }
+  return null;
+}
+function answerQuestion(text){
+  const {row,key,choices=[]}=question;
+  if(key==='amount'){
+    const combined=simpleNote(row.merchant+' '+text,row.date);
+    if(combined?.items[0].amount){
+      row.amount=combined.items[0].amount;
+      if(combined.items[0].account)row.account=combined.items[0].account;
+      return true;
+    }
+    const match=text.match(/^(?:(?:fueron|pagué|gasté)\s+)?(\d+(?:[.,]\d{1,2})?)\s*(€|eur|euros?|usd|dólares|pen|soles)?[.!]?$/i);
+    if(!match||!purchaseAmount(match[1]))return false;
+    row.amount=purchaseAmount(match[1]);
+    row.currency=/usd|dólares/i.test(match[2])?'USD':/pen|soles/i.test(match[2])?'PEN':'EUR';
+  }else if(key==='date'){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(text)||!Number.isFinite(Date.parse(text))||new Date(text).toISOString().slice(0,10)!==text)return false;
+    row.date=text;delete row.category;delete row.city;
+  }else{
+    const reply=text.replace(/^(?:(?:fue |pagué )?(?:con|desde) )?(?:la |mi )?/i,'').replace(/[.!]$/,'');
+    const value=choices.find(c=>c.toLowerCase()===reply.toLowerCase());
+    if(!value)return false;
+    row[key]=value;
+  }
+  return true;
+}
+editor.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();by('interpret').click()}
+};
+by('interpret').onclick=async()=>{
+  const text=editor.value.trim();
+  if(!text){editor.focus();return}
+  if(recording||editor.readOnly)return;
+  const buttons=[by('interpret'),by('mic'),by('discard'),by('manualNote'),...answers.children];
+  buttons.forEach(b=>b.disabled=true);editor.readOnly=true;
+  try{
+    info('Leyendo tu mensaje…');
+    if(question){
+      if(!answerQuestion(text)){info('Prueba con '+(question.choices?.join(', ')|| (question.key==='date'?'una fecha como 2026-12-30':'el importe, por ejemplo 12,77 €'))+'.');return}
+    }else{
+      const message=[context,text].filter(Boolean).join('\n');
+      if(message.length>1500){info('Acorta el mensaje o borra la conversación para empezar otra vez.');return}
+      const {items}=simpleNote(message,data.today.date)||await call('describe',{text:message});
+      if(!items.length){
+        context=message;
+        el('p',text,thread).className='mine';
+        ask('Me falta identificar la compra. ¿Qué pagaste y cuánto fue?');return;
+      }
+      pending=items.map(x=>({...x,source:'Manual',payer:family.value}));
+    }
+    el('p',text,thread).className='mine';
+    question=nextQuestion();
+    if(question){ask(question.prompt,question.choices);return}
+    for(const row of pending)entry(row);
+    resetChat();editor.value='';info('');
+    info('Comprobando duplicados…');
+    await by('quote').onclick({preventDefault(){}});
+    if(step==='write'){const error=by('feedback').textContent;reviewDraft();msg(error)}
   }catch(e){info(e.message)}
-  finally{by('interpret').disabled=false;by('mic').disabled=false}
+  finally{buttons.forEach(b=>b.disabled=false);editor.readOnly=false}
 };
 
 let couponRequest=0;

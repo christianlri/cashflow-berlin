@@ -17,7 +17,7 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 #check{background:#fff;border-radius:16px;padding:14px;margin:12px 0}.row button{margin:0}.row>*{min-width:0}input,select,textarea{min-width:0;max-width:100%}input[type=checkbox]{width:auto;margin-right:8px}#entries fieldset{margin-top:10px;border-color:#acc8bb;background:#f6faf6;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}fieldset label:nth-of-type(3),fieldset label:nth-of-type(4),fieldset button,fieldset small{grid-column:1/-1}
 #note:not(:empty){border-radius:12px;background:#ffedc8;color:#654100;padding:12px;scroll-margin-top:12px}
 #recent div{overflow-wrap:anywhere}#save{background:#07553c;box-shadow:0 2px 8px #132f2222}#login p,small{color:#46655c}
-[aria-invalid="true"]{outline:2px solid #a12043}</style><link rel="stylesheet" href="/wallet.css?v=9"><link rel="stylesheet" href="/seda.css?v=1">
+[aria-invalid="true"]{outline:2px solid #a12043}</style><link rel="stylesheet" href="/wallet.css?v=9"><link rel="stylesheet" href="/seda.css?v=2">
 <header><a href="/palette" aria-label="Cashflow Berlin · Ir a Palette"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2L5 5a3 3 0 0 0-2 3v10a3 3 0 0 0 3 3h13a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H4M21 12h-5a2 2 0 0 0 0 4h5"/></svg>Cashflow Berlin</a>
 <label id="identity" hidden><span id="avatar"></span><select aria-label="Compras de" id="payer"><option value="">Sin asignar</option><option>Christian</option><option>Meli</option></select></label></header>
 <h1>La cartera</h1>
@@ -41,8 +41,7 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 <div id="choose" data-step>
 <button id="resume" hidden>Continuar borrador</button>
 <button data-go="scanner"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-4 3 2 5-6 4 5"/></svg><span>Subir captura<small>Apple Pay, Interbank o recibo</small></span></button>
-<button data-go="write"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Dictar o escribir<small>Español, inglés o ambos</small></span></button>
-<button id="quick"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><span>Ingresar a mano<small>Completa los datos tú mismo</small></span></button>
+<button id="quick"><span>Ingresar a mano<small>Escribe o dicta un mensaje</small></span></button>
 </div>
 <div id="scanner" data-step hidden>
 <label>¿Quién compró?<select id="scanBuyer"><option value="">Sin asignar</option><option>Christian</option><option>Meli</option></select></label>
@@ -52,14 +51,18 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 <button id="upload">Elegir imágenes</button><button hidden id="ocr">Leer</button>
 </div>
 <div id="write" data-step hidden>
-<button type="button" class="alt" id="manualNote">Ingresar a mano</button><label for="expenseNote">¿Qué compraste?</label>
-<textarea id="expenseNote" lang="es" rows="4" maxlength="1500" placeholder="Ayer pagué 7 € en REWE y 12 € en Kaufland con Amex."></textarea>
-<button id="mic" class="holdMic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Mantén para hablar</span></button>
+<div id="thread" role="log" aria-label="Conversación de gastos"></div>
+<div id="answers"></div>
+<div class="chatInput">
+<textarea id="expenseNote" aria-label="Mensaje" lang="es" rows="2" enterkeyhint="send" maxlength="1500" placeholder="Gasté 12,77 en Wolt con Premia"></textarea>
+<button id="interpret">Enviar</button></div>
+<div class="row"><button id="mic" class="holdMic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Mantén para hablar</span></button>
+<button id="discard" class="alt">Borrar</button></div>
 <small id="provider"></small>
 <p role="status" id="voiceInfo"></p><button id="retryAudio" hidden>Reintentar transcripción</button>
-<div class="row"><button id="discard" class="alt">Borrar</button><button id="interpret">Revisar compras</button></div>
+
 <small>Si hace falta, Gemini interpreta tu nota. Nada se guarda hasta que confirmes.</small>
-<details><summary>Pegar compras desde ChatGPT</summary>
+<details><summary>Otras formas de ingreso</summary><button id="manualNote" class="alt">Usar formulario</button><h3>Pegar compras desde ChatGPT</h3>
 <p>Primero copia estas instrucciones a tu chat de Moving to Berlin junto con las capturas. Luego pega aquí las líneas que recibas.</p>
 <button id="copy" class="alt">Copiar instrucciones para el chat</button><textarea id="instructions" hidden readonly rows="6"></textarea>
 <label>Una por línea. Fecha | Cuenta | Comercio | Categoría | Importe | Moneda | Referencia opcional<textarea id="paste" rows="4" placeholder="AAAA-MM-DD|Premia|Wolt|Delivery|18.90|EUR|14:20"></textarea></label>
@@ -89,4 +92,4 @@ header span{font-size:11px;color:#507065;letter-spacing:1px}#login h2{margin-top
 <button id="addExpense" class="holdMic" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Hablar</span></button>
 <button id="typeNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V4h16v3M12 4v16M8 20h8"/></svg>Texto</button>
 </div><small id="holdHint"></small></div></main>
-<script src="/wallet.js?v=8"></script><script src="/coach.js?v=wallet11"></script></html>
+<script src="/wallet.js?v=8"></script><script src="/coach.js?v=wallet12"></script></html>
