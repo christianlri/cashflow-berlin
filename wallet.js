@@ -1,7 +1,9 @@
 'use strict';
 // Amounts stay in cents. Treat category swaps as shared weekly preferences, never a bank edit.
 function walletSide(r){
-  if(r.category==='Trip'||r.category==='Delivery'||/uber\s*eats/i.test(r.commerce))return '';
+  if(r.category==='Trip')return '';
+  if([r.category,r.subcategory,r.detail,r.expenseGroup].some(x=>/^(subscription(s)?|suscripci[oó]n(es)?)$/i.test(x||''))||/^(icloud\+?|apple music|apple one)$/i.test(r.commerce||''))return 'subscription';
+  if(r.category==='Delivery'||/uber\s*eats/i.test(r.commerce))return '';
   if(/abono|suscrip|deutschlandticket/i.test([r.subcategory,r.detail,r.commerce].join(' ')))return '';
   const label=[r.subcategory,r.detail,r.commerce].join(' ');
   if(/\b(bares?|pubs?|bierhaus|kilkenny)\b/i.test(label))return 'bars';
@@ -9,12 +11,14 @@ function walletSide(r){
   return '';
 }
 const sumCharges=rows=>(rows||[]).reduce((sum,r)=>sum+r.cents,0);
+// Only transport starts early. All other allocations retain calendar boundaries.
+function transportMonth(day){
+  return day>='2026-12-28'&&day<'2027-01-01'?'2027-01':day.slice(0,7);
+}
 function transportBalance(w){
   const spent=sumCharges(w.mobility);
-  const dec=w.start==='2026-12-28';
-  const cap=dec?(w.ceiling>0?w.ceiling-13200-1818:null):w.transportCap;
-  const other=sumCharges(w.other);
-  return {cap,spent,other,left:cap==null?null:cap-spent-other};
+  const cap=w.transportCap;
+  return {cap,spent,left:cap==null?null:cap-spent};
 }
 function allocateWeek(w,date,swaps={}){
   const closed=date>w.end;
@@ -80,7 +84,7 @@ function prefs(key){
 function amountsFor(w,date){
   return flexible(w,date,w.swaps,w.counts);
 }
-if(typeof module!=='undefined')module.exports={allocateWeek,flexible,transportBalance,walletSide};
+if(typeof module!=='undefined')module.exports={allocateWeek,flexible,transportBalance,walletSide,transportMonth};
 function showWallet(root,weeks,date,reload,saveWeek){
   const names=['Supermercado','Restaurantes','Delivery'];
   const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('es',{day:'numeric',month:'short'});
@@ -151,27 +155,28 @@ function showWallet(root,weeks,date,reload,saveWeek){
     const movement=node(body,'details','wallet-side ride');
     const dec=w.start==='2026-12-28';
     const ride=node(movement,'summary','');
-    node(ride,'span','',dec?'Transporte y otros · 28–31 dic':'Transporte variable · mes');
-    const used=transport.spent+transport.other;
+    const periodKey=transportMonth(w.start),extended=periodKey==='2027-01';
+    const last=new Date(Date.UTC(+periodKey.slice(0,4),+periodKey.slice(5,7),0)).toISOString().slice(0,10);
+    node(ride,'span','','Transporte variable · '+(extended?'28 dic – 31 ene':'1–'+fmt(last)));
+    const used=transport.spent;
     node(ride,'strong','',transport.left==null?money(used)+' usados':(transport.left<0?'Exceso ':'Quedan ')+money(Math.abs(transport.left)));
     node(ride,'small','',money(used)+' usados'+(transport.cap==null?'':' de '+money(transport.cap))+' · Ver gastos');
     if(transport.cap>0){
       const progress=node(ride,'progress','');
       progress.max=transport.cap;progress.value=used;progress.setAttribute('aria-label','Presupuesto consumido');
     }
-    if(dec)node(ride,'small','','Transporte '+money(transport.spent)+' · Otros '+money(transport.other));
     if(transport.cap!=null)node(movement,'p','','Inicio · '+money(transport.cap));
     let balance=transport.cap;
-    const history=[...(w.mobility||[]),...(w.other||[])].sort((a,b)=>a.day.localeCompare(b.day));
+    const history=[...(w.mobility||[])].sort((a,b)=>a.day.localeCompare(b.day));
     if(!history.length)node(movement,'small','','Sin gastos registrados.');
     for(const entry of history){
       const row=node(movement,'div','charge');
-      const kind=dec?((w.other||[]).includes(entry)?'Otros':'Transporte')+' · ':'';
+
       node(row,'b','',fmt(entry.day)+' · '+entry.name+' · −'+money(entry.cents));
       if(balance!=null)balance-=entry.cents;
-      node(row,'small','',kind+[entry.card,balance==null?'':'Saldo '+money(balance)].filter(Boolean).join(' · '));
+      node(row,'small','',[entry.card,balance==null?'':'Saldo '+money(balance)].filter(Boolean).join(' · '));
     }
-    node(movement,'small','',dec?'Bolsa compartida. Ya se separaron comida y cena.':'El saldo es mensual y se comparte entre semanas. BVG fijo va aparte.');
+    node(movement,'small','',extended?'Un solo saldo desde el 28 de diciembre hasta el 31 de enero. El abono BVG va aparte.':'El saldo es mensual y se comparte entre semanas. BVG fijo va aparte.');
     const {groups,coverage}=amountsFor(w,date);
     const labelFor=k=>k==='bars'?'Bares':k==='delivery'?'Delivery':names[k];
     const actions=node(body,'div','wallet-actions');
@@ -343,6 +348,14 @@ function showWallet(root,weeks,date,reload,saveWeek){
     }
     }
     body.append(actions,movement);
+    if(dec){
+      for(const [name,rows] of [['Suscripciones',w.subscriptions],['Otros gastos',w.other]]){
+        if(!rows?.length)continue;
+        const box=node(body,'details','wallet-side');
+        node(box,'summary','',name+' · 28–31 dic · '+money(sumCharges(rows)));
+        charges(box,rows);
+      }
+    }
     // December has its own short envelope. Preview January separately.
     const period=dec?weeks.find(x=>x.start==='2027-01-01'):w;
     if(period?.monthCap)drawMonth(period,dec);
@@ -381,6 +394,11 @@ function showWallet(root,weeks,date,reload,saveWeek){
       const sub=cents(monthLimits.Suscripciones||0);
       const stream=outlook?.streaming;
       const subs=panel('Suscripciones',money(sub),'Dentro de '+money(monthCap));
+      if(period.subscriptions?.length){
+        row(subs,'Registrado este mes',sumCharges(period.subscriptions));
+        charges(subs,period.subscriptions);
+        row(subs,'Saldo de suscripciones',sub-sumCharges(period.subscriptions));
+      }
       if(stream){
         row(subs,'Streaming estimado',total(stream));
         for(const [label,value] of Object.entries(stream))row(subs,label,cents(value));

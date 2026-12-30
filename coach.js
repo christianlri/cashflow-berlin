@@ -212,12 +212,13 @@ function impact(parent,items,verified=false){
     const rows=items.filter(x=>x.date>=w.start&&x.date<=w.end);
     if(!rows.length)continue;
     const simulated=JSON.parse(JSON.stringify(w));
-    let skipped=0,total=0,rides=0,other=0;
+    let skipped=0,total=0,rides=0,other=0,subscriptions=0;
     for(const x of rows){
       const amount=x.eur??(x.currency==='EUR'?Number(x.amount):0);
       if(!Number.isFinite(amount)||amount<=0){skipped++;continue}
       const cents=Math.round(amount*100);
-      const side=walletSide({category:x.trip||data.travel?.[x.date]?'Trip':x.category,subcategory:x.category,detail:x.expenseDetail,commerce:x.merchant});
+      const side=walletSide({category:x.trip||data.travel?.[x.date]?'Trip':x.category,subcategory:x.category,expenseGroup:x.expenseGroup,detail:x.expenseDetail,commerce:x.merchant});
+      if(side==='subscription'){subscriptions+=cents;continue}
       if(side==='mobility'){rides+=cents;continue}
       if(side==='bars'){(simulated.bars??=[]).push({cents});total+=cents;continue}
       const i=labels.indexOf(x.category);
@@ -235,10 +236,12 @@ function impact(parent,items,verified=false){
     const a=amountsFor(w,snapshot.date),b=amountsFor(simulated,snapshot.date);
     const box=el('div','',parent);if(verified)box.className='changes';
     el('strong',(verified?'Vista previa':'Estimación sin guardar')+' · '+w.start.slice(8)+'–'+w.end.slice(8)+'/'+w.end.slice(5,7),box);
-    if(rides||other){
+    if(subscriptions)el('p','Suscripciones · '+euro(subscriptions/100),box);
+    if(other)el('p','Otros gastos · '+euro(other/100),box);
+    if(rides){
       const t=transportBalance(w);
       if(rides)el('p','Movilidad · '+euro(rides/100),box);
-      if(t.left!=null)el('p',(w.ceiling?'Movilidad y otros':'Movilidad del mes')+' · '+euro(t.left/100)+' → '+euro((t.left-rides-other)/100),box);
+      if(t.left!=null)el('p','Movilidad del mes'+' · '+euro(t.left/100)+' → '+euro((t.left-rides)/100),box);
     }
     if(total){
       for(const c of b.coverage){

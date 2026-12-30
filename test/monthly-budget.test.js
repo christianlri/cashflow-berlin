@@ -38,3 +38,13 @@ test('wallet selects the correct outlook and preserves the date of the last bala
   assert.deepEqual(weeks[1].balances,balances);
   assert.equal(weeks.find(w=>w.start==='2027-02-01').outlook,undefined);
 });
+test('transport starts Dec 28, carries through January and resets February 1',()=>{
+ const {transportBalance}=require('../wallet');
+ const rides=['2026-12-27','2026-12-28','2027-01-01','2027-01-31','2027-02-01'].map(day=>({day,commerce:'Lime',category:'Transport',eur:-1}));
+ const weeks=coupons(rides,'2027-02-01',settings);
+ for(const week of weeks.filter(w=>w.start<'2027-02-01'))assert.equal(transportBalance(week).left,700);
+ assert.equal(transportBalance(weeks.find(w=>w.start==='2027-02-01')).left,1900);
+ const plan={...settings,berlin:{'2026-12-28':48.39}};
+ const entries=[{merchant:'Lime',category:'Berlín',date:'2026-12-28',eur:1},{merchant:'Apple',category:'Suscripciones',date:'2026-12-28',eur:12.44}];
+ assert.equal(daily(plan,entries,'2027-01-01').monthly.spent,1);
+});

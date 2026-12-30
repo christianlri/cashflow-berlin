@@ -58,7 +58,7 @@ test('Reconocer comercios de Berlín en el dictado',()=>{
  const {fixStores}=require('../lib/coach-reader');
  assert.equal(fixStores('Coflan, Rebe, Reve, Rebecca'),'Kaufland, REWE, REWE, Rebecca');
 });
-test('Lime y bares conservan cada cargo y respetan el tope de diciembre',()=>{
+test('Lime y bares conservan cada cargo y separan el transporte del resto de diciembre',()=>{
  const day='2026-12-29';
  const buy=(commerce,category,detail,n)=>({day,commerce,category,detail,eur:-n,card:'Amex'});
  const list=[buy('Lime','Transport','Lime',.99),buy('Lime German','Other','Micromovilidad',1.50),
@@ -66,7 +66,7 @@ test('Lime y bares conservan cada cargo y respetan el tope de diciembre',()=>{
  buy('REWE','Groceries','',50),buy('Wolt','Other','Delivery',12),...Array(4).fill(buy('Lime','Transport','',1.50))];
  const w=coupons(list,day,{berlin:Object.fromEntries([28,29,30,31].map(d=>['2026-12-'+d,48.39]))})[0];
  const {flexible,transportBalance}=require('../wallet');
- assert.deepEqual(transportBalance(w),{cap:4338,spent:849,other:1000,left:2489});
+ assert.deepEqual(transportBalance(w),{cap:8000,spent:849,left:7151});
  const result=flexible(w,day);
  assert.equal(result.left,2800);
  assert.deepEqual(result.coverage[0].sources,[{i:1,cents:3800},{i:0,cents:400}]);
@@ -79,4 +79,19 @@ test('Movilidad comparte el tope mensual y excluye viajes y abonos',()=>{
  const weeks=coupons([...rows,{...rows[0],category:'Trip'}],'2027-01-07');
  const {transportBalance}=require('../wallet');
  for(const w of weeks.slice(1))assert.equal(transportBalance(w).left,6775);
+});
+test('Apple and other purchases never reduce transport across the calendar boundary',()=>{
+ const rows=[
+  {day:'2026-12-28',commerce:'Apple',category:'Other',expenseGroup:'Suscripciones',eur:-12.44},
+  {day:'2026-12-29',commerce:'Lime',category:'Transport',eur:-8.49},
+  {day:'2027-01-01',commerce:'Apple',category:'Subscription',eur:-12.44},
+  {day:'2027-01-02',commerce:'Lime',category:'Transport',eur:-2}
+ ];
+ const [dec,jan]=coupons(rows,'2027-01-02');
+ const {transportBalance}=require('../wallet');
+ assert.equal(dec.other.length,0);
+ assert.equal(dec.subscriptions[0].cents,1244);
+ assert.equal(jan.subscriptions.length,1);
+ assert.deepEqual(transportBalance(dec),{cap:8000,spent:1049,left:6951});
+ assert.deepEqual(transportBalance(jan),{cap:8000,spent:1049,left:6951});
 });
